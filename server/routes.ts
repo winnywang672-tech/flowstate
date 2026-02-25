@@ -39,17 +39,25 @@ export async function registerRoutes(
   app.post(api.workouts.generate.path, async (req, res) => {
     try {
       const input = api.workouts.generate.input.parse(req.body);
-      const matchedExercises = await storage.getExercisesByTags(input.goalTag, input.contextTag);
+      const pool = await storage.getExercisesByTags(input.goalTag, input.contextTag);
       
-      // If none explicitly matched, just return all 4 default ones to ensure app works
-      const pool = matchedExercises.length > 0 ? matchedExercises : await storage.getExercisesByTags("Work", "Office");
+      // If none explicitly matched, just return default pool
+      const finalPool = pool.length > 0 ? pool : await storage.getExercisesByTags("Work", "Office");
+      
+      // Randomly pick exercises from the pool
+      const shuffled = [...finalPool].sort(() => 0.5 - Math.random());
       
       // Select 2-4 exercises depending on duration (simplified logic)
-      let numExercises = input.durationMinutes <= 10 ? 2 : (input.durationMinutes <= 30 ? 4 : 6);
-      const selected = pool.slice(0, numExercises).map(e => ({
+      let numExercises = input.durationMinutes <= 10 ? 2 : (input.durationMinutes <= 30 ? 3 : 4);
+      
+      // Choose intensity (sets/reps) based on duration or a simple toggle logic
+      // In a real app this might come from input.intensity
+      const isHighIntensity = input.durationMinutes >= 30;
+      
+      const selected = shuffled.slice(0, numExercises).map(e => ({
         ...e,
-        sets: e.baseSets,
-        reps: e.baseReps
+        sets: isHighIntensity ? 3 : e.baseSets,
+        reps: isHighIntensity ? 10 : e.baseReps
       }));
       
       res.json(selected);
@@ -111,53 +119,116 @@ async function seedDatabase() {
   try {
     // Seed initial pool of diverse exercises so any combination yields something
     await storage.seedExercises([
+      // --- 职业维度 (Occupational) ---
       {
-        name: "颈椎深层肌群激活",
-        goalTags: ["工作支持", "Work", "Life", "生活状态稳定"],
-        contextTags: ["Work Break", "工作间隙", "Office", "通勤", "Commute"],
-        primaryMuscles: "颈深屈肌群",
-        secondaryMuscles: "斜方肌上束",
-        benefits: "缓解长时间看屏幕带来的颈椎压力，重置头部重心。",
-        lifeConnection: "你的身体正在为你早上的连续3小时会议买单，这是给它的带薪休假。",
+        name: "工地搬运后的腰部拉伸",
+        goalTags: ["工作支持", "工地", "职业"],
+        contextTags: ["Outdoor", "户外", "Home Recovery"],
+        primaryMuscles: "竖脊肌",
+        secondaryMuscles: "臀大肌",
+        benefits: "缓解长时间搬运对腰椎的挤压。",
+        lifeConnection: "重体力劳动后，你的腰椎需要一次彻底的‘卸载’。",
+        baseSets: 2,
+        baseReps: 15,
+        videoPlaceholderUrl: "https://images.unsplash.com/photo-1504328345606-18bbc8c9d7d1?auto=format&fit=crop&q=80&w=800"
+      },
+      {
+        name: "白领颈椎重置",
+        goalTags: ["工作支持", "白领", "办公室", "职业"],
+        contextTags: ["Work Break", "Office", "工作间隙"],
+        primaryMuscles: "颈深屈肌",
+        secondaryMuscles: "斜方肌",
+        benefits: "纠正长时间看电脑导致的‘头前引’。",
+        lifeConnection: "别让电脑屏幕偷走你的颈椎曲线。",
         baseSets: 3,
         baseReps: 12,
         videoPlaceholderUrl: "https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?auto=format&fit=crop&q=80&w=800"
       },
+      // --- 兴趣爱好 (Interests) ---
       {
-        name: "座椅深蹲",
-        goalTags: ["工作支持", "Work", "Appearance", "外形管理"],
-        contextTags: ["Work Break", "工作间隙", "Home Recovery", "回家恢复", "Office"],
-        primaryMuscles: "股四头肌, 臀大肌",
-        secondaryMuscles: "腘绳肌, 核心",
-        benefits: "唤醒下肢血液循环，提升下午的精力。",
-        lifeConnection: "久坐让下肢沉睡。每一次站起，都是在为你的心脏分担泵血的压力。",
-        baseSets: 3,
-        baseReps: 15,
-        videoPlaceholderUrl: "https://images.unsplash.com/photo-1566241142559-40e1af2634AE?auto=format&fit=crop&q=80&w=800"
-      },
-      {
-        name: "肩部环绕放松",
-        goalTags: ["Life", "生活状态稳定", "Interest", "社交互动", "Social"],
-        contextTags: ["Commute", "通勤", "Work Break", "工作间隙", "Outdoor", "户外"],
-        primaryMuscles: "三角肌",
-        secondaryMuscles: "肩袖肌群",
-        benefits: "释放肩颈紧张，改善圆肩体态。",
-        lifeConnection: "放下防御姿态。当你的肩膀沉下来，你会发现呼吸也能变得更深。",
+        name: "钢琴家手指灵活性训练",
+        goalTags: ["兴趣强化", "钢琴", "爱好"],
+        contextTags: ["Home Recovery", "回家恢复"],
+        primaryMuscles: "前臂伸肌群",
+        secondaryMuscles: "掌骨间肌",
+        benefits: "提升手指独立性与弹奏耐力。",
+        lifeConnection: "灵巧的手指是灵魂与琴键的桥梁。",
         baseSets: 2,
         baseReps: 20,
-        videoPlaceholderUrl: "https://images.unsplash.com/photo-1571019614242-c5c5dee9f50b?auto=format&fit=crop&q=80&w=800"
+        videoPlaceholderUrl: "https://images.unsplash.com/photo-1520529611124-d2c746bc1a76?auto=format&fit=crop&q=80&w=800"
       },
       {
-        name: "动态核心支撑",
-        goalTags: ["Appearance", "外形管理", "Interest", "兴趣强化"],
-        contextTags: ["Gym", "健身房", "Home Recovery", "回家恢复", "Outdoor"],
-        primaryMuscles: "腹横肌, 腹直肌",
-        secondaryMuscles: "背部肌群",
-        benefits: "建立身体中段的力量，为其他所有运动提供基石。",
-        lifeConnection: "核心是你身体的指挥中心。一个稳定的核心，能让你在生活中应对突发状况时不至于闪腰。",
+        name: "乒乓球步法模拟",
+        goalTags: ["兴趣强化", "乒乓球", "爱好"],
+        contextTags: ["Outdoor", "Gym", "户外"],
+        primaryMuscles: "股四头肌",
+        secondaryMuscles: "腓肠肌",
+        benefits: "增强横向移动的爆发力与协调性。",
+        lifeConnection: "场上的每一次快速侧跳，都源于场下的每一次精准模拟。",
         baseSets: 3,
         baseReps: 15,
-        videoPlaceholderUrl: "https://images.unsplash.com/photo-1518611012118-696072aa579a?auto=format&fit=crop&q=80&w=800"
+        videoPlaceholderUrl: "https://images.unsplash.com/photo-1534158914592-062992fbe900?auto=format&fit=crop&q=80&w=800"
+      },
+      {
+        name: "网球挥拍核心旋转",
+        goalTags: ["兴趣强化", "网球", "爱好"],
+        contextTags: ["Gym", "Outdoor", "户外"],
+        primaryMuscles: "腹外斜肌",
+        secondaryMuscles: "背阔肌",
+        benefits: "强化转体力量，增加击球深度。",
+        lifeConnection: "强大的击球力量不只来自手臂，更来自核心的爆发。",
+        baseSets: 3,
+        baseReps: 12,
+        videoPlaceholderUrl: "https://images.unsplash.com/photo-1595435064222-495203774888?auto=format&fit=crop&q=80&w=800"
+      },
+      // --- 生活状态 (Life) ---
+      {
+        name: "睡前呼吸冥想",
+        goalTags: ["生活状态稳定", "改善睡眠", "生活"],
+        contextTags: ["Home Recovery", "回家恢复"],
+        primaryMuscles: "膈肌",
+        secondaryMuscles: "核心",
+        benefits: "降低交感神经兴奋度，加速入睡。",
+        lifeConnection: "深呼吸，是身体进入休息状态的开关。",
+        baseSets: 1,
+        baseReps: 20,
+        videoPlaceholderUrl: "https://images.unsplash.com/photo-1506126613408-eca07ce68773?auto=format&fit=crop&q=80&w=800"
+      },
+      {
+        name: "长高潜力伸展",
+        goalTags: ["生活状态稳定", "长高", "体态"],
+        contextTags: ["Home Recovery", "回家恢复"],
+        primaryMuscles: "脊柱深层肌肉",
+        secondaryMuscles: "全身韧带",
+        benefits: "拉开椎间隙，通过改善体态获得视觉增高。",
+        lifeConnection: "通过拉伸找回被重力‘压缩’的高度。",
+        baseSets: 3,
+        baseReps: 10,
+        videoPlaceholderUrl: "https://images.unsplash.com/photo-1510894347713-fc3ed6fdf539?auto=format&fit=crop&q=80&w=800"
+      },
+      {
+        name: "全身疲劳重置",
+        goalTags: ["生活状态稳定", "改善肌肉疲劳", "生活"],
+        contextTags: ["Home Recovery", "回家恢复", "Gym"],
+        primaryMuscles: "全身主要肌群",
+        secondaryMuscles: "淋巴循环",
+        benefits: "促进代谢产物排出，加速身体恢复。",
+        lifeConnection: "给自己一个5分钟的‘清屏’键，让疲劳随血液流走。",
+        baseSets: 2,
+        baseReps: 15,
+        videoPlaceholderUrl: "https://images.unsplash.com/photo-1517836357463-d25dfeac3438?auto=format&fit=crop&q=80&w=800"
+      },
+      {
+        name: "大厨手臂抗疲劳",
+        goalTags: ["工作支持", "厨师", "餐饮"],
+        contextTags: ["Work Break", "Office", "工作间隙"],
+        primaryMuscles: "前臂屈肌",
+        secondaryMuscles: "肱桡肌",
+        benefits: "缓解长时间握刀、颠勺带来的肌肉劳损。",
+        lifeConnection: "美味背后的双手，也需要温柔的呵护。",
+        baseSets: 2,
+        baseReps: 15,
+        videoPlaceholderUrl: "https://images.unsplash.com/photo-1556910103-1c02745aae4d?auto=format&fit=crop&q=80&w=800"
       }
     ]);
   } catch(e) {
