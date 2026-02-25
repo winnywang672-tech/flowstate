@@ -1,38 +1,78 @@
-import { type User, type InsertUser } from "@shared/schema";
-import { randomUUID } from "crypto";
-
-// modify the interface with any CRUD methods
-// you might need
+import { db } from "./db";
+import {
+  users,
+  exercises,
+  workoutHistory,
+  type User,
+  type InsertUser,
+  type Exercise,
+  type InsertExercise,
+  type WorkoutHistory,
+  type InsertWorkoutHistory
+} from "@shared/schema";
+import { eq, desc } from "drizzle-orm";
 
 export interface IStorage {
-  getUser(id: string): Promise<User | undefined>;
-  getUserByUsername(username: string): Promise<User | undefined>;
+  getUser(id: number): Promise<User | undefined>;
+  updateUserPreferences(id: number, feedbackMode: string): Promise<User | undefined>;
+  updateUserStreak(id: number, newStreak: number): Promise<User | undefined>;
+  getExercisesByTags(goalTag: string, contextTag: string): Promise<Exercise[]>;
+  createWorkoutHistory(history: InsertWorkoutHistory): Promise<WorkoutHistory>;
+  getWorkoutHistory(userId: number): Promise<WorkoutHistory[]>;
+  seedExercises(exercisesData: InsertExercise[]): Promise<void>;
   createUser(user: InsertUser): Promise<User>;
 }
 
-export class MemStorage implements IStorage {
-  private users: Map<string, User>;
-
-  constructor() {
-    this.users = new Map();
+export class DatabaseStorage implements IStorage {
+  async getUser(id: number): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.id, id));
+    return user;
   }
 
-  async getUser(id: string): Promise<User | undefined> {
-    return this.users.get(id);
+  async updateUserPreferences(id: number, feedbackMode: string): Promise<User | undefined> {
+    const [updated] = await db.update(users)
+      .set({ feedbackMode })
+      .where(eq(users.id, id))
+      .returning();
+    return updated;
+  }
+  
+  async updateUserStreak(id: number, newStreak: number): Promise<User | undefined> {
+    const [updated] = await db.update(users)
+      .set({ currentStreak: newStreak, lastWorkoutAt: new Date() })
+      .where(eq(users.id, id))
+      .returning();
+    return updated;
   }
 
-  async getUserByUsername(username: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find(
-      (user) => user.username === username,
+  async getExercisesByTags(goalTag: string, contextTag: string): Promise<Exercise[]> {
+    // Basic implementation: fetch all and filter in memory since tags are JSON arrays
+    const allExercises = await db.select().from(exercises);
+    return allExercises.filter(e => 
+      e.goalTags.includes(goalTag) && 
+      e.contextTags.includes(contextTag)
     );
   }
 
-  async createUser(insertUser: InsertUser): Promise<User> {
-    const id = randomUUID();
-    const user: User = { ...insertUser, id };
-    this.users.set(id, user);
-    return user;
+  async createWorkoutHistory(history: InsertWorkoutHistory): Promise<WorkoutHistory> {
+    const [created] = await db.insert(workoutHistory).values(history).returning();
+    return created;
+  }
+
+  async getWorkoutHistory(userId: number): Promise<WorkoutHistory[]> {
+    return await db.select().from(workoutHistory)
+      .where(eq(workoutHistory.userId, userId))
+      .orderBy(desc(workoutHistory.completedAt));
+  }
+
+  async seedExercises(exercisesData: InsertExercise[]): Promise<void> {
+    await db.insert(exercises).values(exercisesData).onConflictDoNothing();
+  }
+  
+  async createUser(user: InsertUser): Promise<User> {
+    const [created] = await db.insert(users).values(user).returning();
+    return created;
   }
 }
 
-export const storage = new MemStorage();
+export const storage = new DatabaseStorage();
