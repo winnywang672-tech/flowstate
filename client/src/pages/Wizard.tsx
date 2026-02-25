@@ -6,11 +6,11 @@ import { useWorkoutStore } from "@/store/workout-store";
 import { Briefcase, Heart, Star, Sparkles, Users, Coffee, Train, Home, Dumbbell, TreePine, ArrowLeft, Loader2 } from "lucide-react";
 
 const GOALS = [
-  { id: "Work", title: "工作支持", desc: "For posture, focus, and long sitting hours.", icon: Briefcase },
-  { id: "Interest", title: "兴趣强化", desc: "Boost mobility and power for hobbies.", icon: Star },
-  { id: "Life", title: "生活状态稳定", desc: "Regulate breathing and reduce stress.", icon: Heart },
-  { id: "Appearance", title: "外形管理", desc: "Sculpt and tone your body structure.", icon: Sparkles },
-  { id: "Social", title: "社交互动", desc: "High energy, ready for social stamina.", icon: Users },
+  { id: "Work", title: "职业支持", desc: "针对不同职业（白领、工地、厨师等）的专项修复。", icon: Briefcase },
+  { id: "Interest", title: "兴趣强化", desc: "为钢琴、球类等爱好提供专项动力与灵活性。", icon: Star },
+  { id: "Life", title: "生活状态", desc: "改善睡眠、缓解疲劳、优化体态与长高潜力。", icon: Heart },
+  { id: "Appearance", title: "外形管理", desc: "雕刻身形，提升身体结构的整体质感。", icon: Sparkles },
+  { id: "Social", title: "社交能量", desc: "提升社交耐力，保持充沛的精神状态。", icon: Users },
 ];
 
 const CONTEXTS = [
