@@ -28,11 +28,30 @@ const DURATIONS = [
   { id: 60, title: "60 Min", desc: "Deep dive" },
 ];
 
+const SUB_GOALS: Record<string, { id: string, title: string, desc: string }[]> = {
+  "Work": [
+    { id: "白领", title: "白领/办公室", desc: "针对久坐、颈椎压力和屏幕眼疲劳。" },
+    { id: "工地", title: "建筑/工地", desc: "针对重体力劳动后的腰椎和关节负荷。" },
+    { id: "厨师", title: "厨师/餐饮", desc: "针对长时间站立和手腕高频使用。" },
+  ],
+  "Interest": [
+    { id: "钢琴", title: "钢琴/乐器", desc: "强化手指灵活性与前臂耐力。" },
+    { id: "乒乓球", title: "乒乓球", desc: "提升步法启动速度与手眼协调。" },
+    { id: "网球", title: "网球/羽球", desc: "强化核心转体爆发力与肩部稳定。" },
+  ],
+  "Life": [
+    { id: "改善睡眠", title: "改善睡眠", desc: "调节神经系统，引导身体进入深度休眠。" },
+    { id: "改善肌肉疲劳", title: "缓解疲劳", desc: "筋膜级松解，让身体重新通透。" },
+    { id: "长高", title: "体态/增高", desc: "脊柱潜力延展，找回被压缩的高度。" },
+  ],
+};
+
 export default function Wizard() {
   const [, setLocation] = useLocation();
   const [step, setStep] = useState(1);
   
   const [goal, setGoal] = useState("");
+  const [subGoal, setSubGoal] = useState("");
   const [context, setContext] = useState("");
   const [duration, setDuration] = useState(0);
 
@@ -41,7 +60,15 @@ export default function Wizard() {
 
   const handleNext = async (val: string | number) => {
     if (step === 1) {
-      setGoal(val as string);
+      const g = val as string;
+      setGoal(g);
+      if (SUB_GOALS[g]) {
+        setStep(1.5); // Move to sub-goal selection
+      } else {
+        setStep(2);
+      }
+    } else if (step === 1.5) {
+      setSubGoal(val as string);
       setStep(2);
     } else if (step === 2) {
       setContext(val as string);
@@ -50,12 +77,12 @@ export default function Wizard() {
       setDuration(val as number);
       try {
         const exercises = await generateWorkout({
-          goalTag: goal,
+          goalTag: subGoal || goal,
           contextTag: context,
           durationMinutes: val as number
         });
         
-        setWorkout(exercises, goal, context, val as number);
+        setWorkout(exercises, subGoal || goal, context, val as number);
         setLocation("/session");
       } catch (err) {
         console.error(err);
@@ -64,7 +91,8 @@ export default function Wizard() {
   };
 
   const handleBack = () => {
-    if (step > 1) setStep(step - 1);
+    if (step === 1.5) setStep(1);
+    else if (step > 1) setStep(Math.floor(step));
     else setLocation("/");
   };
 
@@ -83,7 +111,7 @@ export default function Wizard() {
       <div className="h-1 w-full bg-secondary fixed top-0 left-0 z-20">
         <motion.div 
           className="h-full bg-primary"
-          initial={{ width: "33%" }}
+          initial={{ width: "25%" }}
           animate={{ width: `${(step / 3) * 100}%` }}
           transition={{ duration: 0.5, ease: "easeInOut" }}
         />
@@ -114,6 +142,32 @@ export default function Wizard() {
                     </div>
                     <h3 className="text-xl font-bold mb-2">{g.title}</h3>
                     <p className="text-muted-foreground text-sm leading-relaxed">{g.desc}</p>
+                  </button>
+                ))}
+              </div>
+            </motion.div>
+          )}
+
+          {step === 1.5 && (
+            <motion.div 
+              key="step1.5"
+              initial={{ opacity: 0, x: 20 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -20 }}
+              className="w-full"
+            >
+              <h1 className="text-4xl md:text-5xl font-display font-bold text-center mb-12">
+                告诉我更多关于你的 {GOALS.find(g => g.id === goal)?.title}
+              </h1>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {SUB_GOALS[goal]?.map((sg) => (
+                  <button
+                    key={sg.id}
+                    onClick={() => handleNext(sg.id)}
+                    className="flex flex-col items-start p-6 text-left rounded-3xl bg-card border-2 border-transparent hover:border-primary/20 hover:bg-secondary/50 hover:-translate-y-1 transition-all duration-300"
+                  >
+                    <h3 className="text-xl font-bold mb-2">{sg.title}</h3>
+                    <p className="text-muted-foreground text-sm leading-relaxed">{sg.desc}</p>
                   </button>
                 ))}
               </div>
