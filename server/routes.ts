@@ -73,28 +73,31 @@ export async function registerRoutes(
     try {
       const input = api.workouts.complete.input.parse(req.body);
       
-      // 1. Record history
+      // 1. Record history with muscle groups
       await storage.createWorkoutHistory({
         userId: input.userId,
         goalTag: input.goalTag,
         contextTag: input.contextTag,
-        durationMinutes: input.durationMinutes
+        durationMinutes: input.durationMinutes,
+        musclesTrained: req.body.musclesTrained || []
       });
       
-      // 2. Update streak (simplified logic: just +1 for demo)
+      // 2. Create social post
+      await storage.createSocialPost({
+        userId: input.userId,
+        content: `我完成了 ${input.durationMinutes} 分钟的 ${input.goalTag} 训练！身体感觉充满活力。`,
+        workoutStats: { duration: input.durationMinutes, exercises: req.body.exerciseCount || 0 },
+        likes: 0
+      });
+
+      // 3. Update streak
       const user = await storage.getUser(input.userId);
-      if (!user) {
-        return res.status(404).json({ message: "User not found" });
+      if (user) {
+        await storage.updateUserStreak(input.userId, user.currentStreak + 1);
       }
       
-      const newStreak = user.currentStreak + 1;
-      await storage.updateUserStreak(input.userId, newStreak);
-      
-      res.json({ success: true, newStreak });
+      res.json({ success: true });
     } catch (err) {
-      if (err instanceof z.ZodError) {
-        return res.status(400).json({ message: err.errors[0].message });
-      }
       res.status(500).json({ message: "Internal server error" });
     }
   });

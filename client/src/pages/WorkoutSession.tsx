@@ -34,10 +34,21 @@ export default function WorkoutSession() {
         goalTag,
         contextTag,
         durationMinutes,
+        musclesTrained: generatedExercises.map(e => e.primaryMuscles),
+        exerciseCount: generatedExercises.length
       });
       setLocation("/complete");
     } else {
       setCurrentIndex(prev => prev + 1);
+    }
+  };
+
+  const handleSkip = () => {
+    // Skip current exercise and move forward (simulating "re-drawing" by showing next)
+    if (!isLast) {
+      setCurrentIndex(prev => prev + 1);
+    } else {
+      handleNext();
     }
   };
 
@@ -148,19 +159,25 @@ export default function WorkoutSession() {
       </div>
 
       {/* Fixed Bottom Action */}
-      <div className="fixed bottom-0 left-0 right-0 p-4 bg-gradient-to-t from-background via-background/90 to-transparent">
-        <div className="max-w-4xl mx-auto">
+      <div className="fixed bottom-0 left-0 right-0 p-4 bg-gradient-to-t from-background via-background/90 to-transparent flex flex-col gap-2">
+        <div className="max-w-4xl mx-auto w-full flex gap-4">
+          <button 
+            onClick={handleSkip}
+            className="flex-1 bg-secondary text-secondary-foreground py-5 rounded-2xl font-bold text-xl hover:bg-secondary/80 transition-all duration-300"
+          >
+            跳过此动作
+          </button>
           <button 
             disabled={isPending}
             onClick={handleNext}
-            className="w-full bg-primary text-primary-foreground py-5 rounded-2xl font-bold text-xl shadow-xl shadow-primary/20 hover:shadow-2xl hover:-translate-y-1 active:translate-y-0 transition-all duration-300 flex items-center justify-center gap-2 disabled:opacity-70 disabled:transform-none"
+            className="flex-[2] bg-primary text-primary-foreground py-5 rounded-2xl font-bold text-xl shadow-xl shadow-primary/20 hover:shadow-2xl hover:-translate-y-1 active:translate-y-0 transition-all duration-300 flex items-center justify-center gap-2 disabled:opacity-70 disabled:transform-none"
           >
             {isPending ? (
               "Saving..."
             ) : isLast ? (
-              <>Complete Workout <CheckCircle2 className="w-6 h-6" /></>
+              <>完成锻炼 <CheckCircle2 className="w-6 h-6" /></>
             ) : (
-              <>Next Exercise <ChevronRight className="w-6 h-6" /></>
+              <>下一个动作 <ChevronRight className="w-6 h-6" /></>
             )}
           </button>
         </div>

@@ -11,11 +11,15 @@ import Wizard from "@/pages/Wizard";
 import WorkoutSession from "@/pages/WorkoutSession";
 import WorkoutComplete from "@/pages/WorkoutComplete";
 import Settings from "@/pages/Settings";
+import Social from "@/pages/Social";
+import Plan from "@/pages/Plan";
 
 function Router() {
   return (
     <Switch>
       <Route path="/" component={Home} />
+      <Route path="/social" component={Social} />
+      <Route path="/plan" component={Plan} />
       <Route path="/wizard" component={Wizard} />
       <Route path="/session" component={WorkoutSession} />
       <Route path="/complete" component={WorkoutComplete} />

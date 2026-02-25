@@ -19,6 +19,9 @@ export interface IStorage {
   getExercisesByTags(goalTag: string, contextTag: string): Promise<Exercise[]>;
   createWorkoutHistory(history: InsertWorkoutHistory): Promise<WorkoutHistory>;
   getWorkoutHistory(userId: number): Promise<WorkoutHistory[]>;
+  getSocialPosts(): Promise<any[]>;
+  createSocialPost(post: any): Promise<any>;
+  getLeaderboard(): Promise<any[]>;
   seedExercises(exercisesData: InsertExercise[]): Promise<void>;
   createUser(user: InsertUser): Promise<User>;
 }
@@ -46,7 +49,6 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getExercisesByTags(goalTag: string, contextTag: string): Promise<Exercise[]> {
-    // Basic implementation: fetch all and filter in memory since tags are JSON arrays
     const allExercises = await db.select().from(exercises);
     return allExercises.filter(e => 
       e.goalTags.includes(goalTag) && 
@@ -63,6 +65,23 @@ export class DatabaseStorage implements IStorage {
     return await db.select().from(workoutHistory)
       .where(eq(workoutHistory.userId, userId))
       .orderBy(desc(workoutHistory.completedAt));
+  }
+
+  async getSocialPosts(): Promise<any[]> {
+    return await db.select().from(socialPosts).orderBy(desc(socialPosts.createdAt)).limit(50);
+  }
+
+  async createSocialPost(post: any): Promise<any> {
+    const [created] = await db.insert(socialPosts).values(post).returning();
+    return created;
+  }
+
+  async getLeaderboard(): Promise<any[]> {
+    return await db.select({
+      id: users.id,
+      username: users.username,
+      streak: users.currentStreak
+    }).from(users).orderBy(desc(users.currentStreak)).limit(50);
   }
 
   async seedExercises(exercisesData: InsertExercise[]): Promise<void> {

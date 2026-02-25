@@ -1,6 +1,6 @@
 import { ReactNode } from "react";
 import { Link, useLocation } from "wouter";
-import { Activity, Home, Settings } from "lucide-react";
+import { Activity, Home, Settings, Users, Calendar } from "lucide-react";
 
 export function AppLayout({ children }: { children: ReactNode }) {
   const [location] = useLocation();
@@ -20,8 +20,17 @@ export function AppLayout({ children }: { children: ReactNode }) {
             </Link>
             
             <nav className="flex items-center gap-6">
-              <Link href="/" className={`text-sm font-medium transition-colors hover:text-primary ${location === '/' ? 'text-primary' : 'text-muted-foreground'}`}>
+              <Link href="/" className={`flex items-center gap-2 text-sm font-medium transition-colors hover:text-primary ${location === '/' ? 'text-primary' : 'text-muted-foreground'}`}>
+                <Home className="w-4 h-4" />
                 Dashboard
+              </Link>
+              <Link href="/social" className={`flex items-center gap-2 text-sm font-medium transition-colors hover:text-primary ${location === '/social' ? 'text-primary' : 'text-muted-foreground'}`}>
+                <Users className="w-4 h-4" />
+                社交圈
+              </Link>
+              <Link href="/plan" className={`flex items-center gap-2 text-sm font-medium transition-colors hover:text-primary ${location === '/plan' ? 'text-primary' : 'text-muted-foreground'}`}>
+                <Calendar className="w-4 h-4" />
+                我的计划
               </Link>
               <Link href="/settings" className={`p-2 rounded-full transition-colors hover:bg-secondary ${location === '/settings' ? 'bg-secondary text-primary' : 'text-muted-foreground'}`}>
                 <Settings className="w-5 h-5" />

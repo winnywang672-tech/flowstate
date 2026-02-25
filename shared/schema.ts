@@ -10,6 +10,23 @@ export const users = pgTable("users", {
   lastWorkoutAt: timestamp("last_workout_at"),
 });
 
+export const socialPosts = pgTable("social_posts", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull(),
+  content: text("content").notNull(),
+  workoutStats: jsonb("workout_stats").$type<{ duration: number; exercises: number }>().notNull(),
+  likes: integer("likes").notNull().default(0),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const friendships = pgTable("friendships", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull(),
+  friendId: integer("friend_id").notNull(),
+  status: text("status").notNull(), // "following"
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
 export const exercises = pgTable("exercises", {
   id: serial("id").primaryKey(),
   name: text("name").notNull(),
@@ -30,6 +47,7 @@ export const workoutHistory = pgTable("workout_history", {
   goalTag: text("goal_tag").notNull(),
   contextTag: text("context_tag").notNull(),
   durationMinutes: integer("duration_minutes").notNull(),
+  musclesTrained: jsonb("muscles_trained").$type<string[]>().notNull().default([]),
   completedAt: timestamp("completed_at").defaultNow().notNull(),
 });
 
