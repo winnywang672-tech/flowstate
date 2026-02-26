@@ -48,6 +48,7 @@ export const exercises = pgTable("exercises", {
   equipment: text("equipment").notNull(),
   intensityScore: integer("intensity_score").notNull().default(5),
   movementPattern: text("movement_pattern").notNull().default("stabilize"),
+  fatigueImpact: integer("fatigue_impact").notNull().default(3),
   goalTags: jsonb("goal_tags").$type<string[]>().notNull(),
   contextTags: jsonb("context_tags").$type<string[]>().notNull(),
   primaryMuscles: text("primary_muscles").notNull(),
@@ -80,7 +81,7 @@ export const insertExerciseSchema = createInsertSchema(exercises).omit({ id: tru
 export type InsertExercise = z.infer<typeof insertExerciseSchema>;
 export type Exercise = typeof exercises.$inferSelect;
 
-export type WorkoutExercise = Exercise & { sets: number; reps: number };
+export type WorkoutExercise = Exercise & { sets: number; reps: number; estimatedSeconds: number; score: number };
 
 export const insertWorkoutHistorySchema = createInsertSchema(workoutHistory).omit({ id: true, completedAt: true });
 export type InsertWorkoutHistory = z.infer<typeof insertWorkoutHistorySchema>;
