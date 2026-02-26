@@ -5,7 +5,7 @@ import { z } from "zod";
 export const users = pgTable("users", {
   id: serial("id").primaryKey(),
   username: text("username").notNull().unique(),
-  feedbackMode: text("feedback_mode").notNull().default("quiet"), // quiet, growth, competitive
+  feedbackMode: text("feedback_mode").notNull().default("quiet"),
   currentStreak: integer("current_streak").notNull().default(0),
   lastWorkoutAt: timestamp("last_workout_at"),
 });
@@ -14,8 +14,16 @@ export const socialPosts = pgTable("social_posts", {
   id: serial("id").primaryKey(),
   userId: integer("user_id").notNull(),
   content: text("content").notNull(),
-  workoutStats: jsonb("workout_stats").$type<{ duration: number; exercises: number }>().notNull(),
+  workoutStats: jsonb("workout_stats").$type<{ duration: number; exercises: number; muscleGroups: string[] }>().notNull(),
   likes: integer("likes").notNull().default(0),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const socialComments = pgTable("social_comments", {
+  id: serial("id").primaryKey(),
+  postId: integer("post_id").notNull(),
+  userId: integer("user_id").notNull(),
+  content: text("content").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -23,14 +31,19 @@ export const friendships = pgTable("friendships", {
   id: serial("id").primaryKey(),
   userId: integer("user_id").notNull(),
   friendId: integer("friend_id").notNull(),
-  status: text("status").notNull(), // "following"
+  status: text("status").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
 export const exercises = pgTable("exercises", {
   id: serial("id").primaryKey(),
   name: text("name").notNull(),
-  goalTags: jsonb("goal_tags").$type<string[]>().notNull(), 
+  category: text("category").notNull(),
+  subtype: text("subtype").notNull(),
+  bodyRegion: text("body_region").notNull(),
+  difficulty: text("difficulty").notNull(),
+  equipment: text("equipment").notNull(),
+  goalTags: jsonb("goal_tags").$type<string[]>().notNull(),
   contextTags: jsonb("context_tags").$type<string[]>().notNull(),
   primaryMuscles: text("primary_muscles").notNull(),
   secondaryMuscles: text("secondary_muscles").notNull(),
@@ -38,6 +51,7 @@ export const exercises = pgTable("exercises", {
   lifeConnection: text("life_connection").notNull(),
   baseSets: integer("base_sets").notNull(),
   baseReps: integer("base_reps").notNull(),
+  durationTypeTag: text("duration_type_tag").notNull().default("rep_based"),
   videoPlaceholderUrl: text("video_placeholder_url"),
 });
 
@@ -48,6 +62,8 @@ export const workoutHistory = pgTable("workout_history", {
   contextTag: text("context_tag").notNull(),
   durationMinutes: integer("duration_minutes").notNull(),
   musclesTrained: jsonb("muscles_trained").$type<string[]>().notNull().default([]),
+  exerciseNames: jsonb("exercise_names").$type<string[]>().notNull().default([]),
+  trainingTypes: jsonb("training_types").$type<string[]>().notNull().default([]),
   completedAt: timestamp("completed_at").defaultNow().notNull(),
 });
 

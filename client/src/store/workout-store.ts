@@ -7,6 +7,7 @@ interface WorkoutState {
   contextTag: string;
   durationMinutes: number;
   setWorkout: (exercises: WorkoutExercise[], goal: string, context: string, duration: number) => void;
+  replaceExercise: (index: number, newExercise: WorkoutExercise) => void;
   clearWorkout: () => void;
 }
 
@@ -20,6 +21,11 @@ export const useWorkoutStore = create<WorkoutState>((set) => ({
     goalTag: goal,
     contextTag: context,
     durationMinutes: duration
+  }),
+  replaceExercise: (index, newExercise) => set((state) => {
+    const updated = [...state.generatedExercises];
+    updated[index] = newExercise;
+    return { generatedExercises: updated };
   }),
   clearWorkout: () => set({ generatedExercises: [], goalTag: '', contextTag: '', durationMinutes: 0 })
 }));

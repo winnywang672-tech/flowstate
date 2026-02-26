@@ -3,6 +3,8 @@ import {
   users,
   exercises,
   workoutHistory,
+  socialPosts,
+  socialComments,
   type User,
   type InsertUser,
   type Exercise,
@@ -10,17 +12,21 @@ import {
   type WorkoutHistory,
   type InsertWorkoutHistory
 } from "@shared/schema";
-import { eq, desc } from "drizzle-orm";
+import { eq, desc, sql } from "drizzle-orm";
 
 export interface IStorage {
   getUser(id: number): Promise<User | undefined>;
   updateUserPreferences(id: number, feedbackMode: string): Promise<User | undefined>;
   updateUserStreak(id: number, newStreak: number): Promise<User | undefined>;
   getExercisesByTags(goalTag: string, contextTag: string): Promise<Exercise[]>;
+  getAllExercises(): Promise<Exercise[]>;
+  getExerciseCount(): Promise<number>;
+  clearExercises(): Promise<void>;
   createWorkoutHistory(history: InsertWorkoutHistory): Promise<WorkoutHistory>;
   getWorkoutHistory(userId: number): Promise<WorkoutHistory[]>;
   getSocialPosts(): Promise<any[]>;
   createSocialPost(post: any): Promise<any>;
+  likePost(postId: number): Promise<void>;
   getLeaderboard(): Promise<any[]>;
   seedExercises(exercisesData: InsertExercise[]): Promise<void>;
   createUser(user: InsertUser): Promise<User>;
@@ -56,6 +62,19 @@ export class DatabaseStorage implements IStorage {
     );
   }
 
+  async getAllExercises(): Promise<Exercise[]> {
+    return await db.select().from(exercises);
+  }
+
+  async getExerciseCount(): Promise<number> {
+    const result = await db.select({ count: sql<number>`count(*)` }).from(exercises);
+    return Number(result[0]?.count || 0);
+  }
+
+  async clearExercises(): Promise<void> {
+    await db.delete(exercises);
+  }
+
   async createWorkoutHistory(history: InsertWorkoutHistory): Promise<WorkoutHistory> {
     const [created] = await db.insert(workoutHistory).values(history).returning();
     return created;
@@ -76,6 +95,12 @@ export class DatabaseStorage implements IStorage {
     return created;
   }
 
+  async likePost(postId: number): Promise<void> {
+    await db.update(socialPosts)
+      .set({ likes: sql`${socialPosts.likes} + 1` })
+      .where(eq(socialPosts.id, postId));
+  }
+
   async getLeaderboard(): Promise<any[]> {
     return await db.select({
       id: users.id,
@@ -85,7 +110,10 @@ export class DatabaseStorage implements IStorage {
   }
 
   async seedExercises(exercisesData: InsertExercise[]): Promise<void> {
-    await db.insert(exercises).values(exercisesData).onConflictDoNothing();
+    for (let i = 0; i < exercisesData.length; i += 50) {
+      const batch = exercisesData.slice(i, i + 50);
+      await db.insert(exercises).values(batch).onConflictDoNothing();
+    }
   }
   
   async createUser(user: InsertUser): Promise<User> {

@@ -4,7 +4,6 @@ import { MVP_USER_ID } from "./use-user";
 import { z } from "zod";
 
 type GenerateWorkoutInput = z.infer<typeof api.workouts.generate.input>;
-type CompleteWorkoutInput = z.infer<typeof api.workouts.complete.input>;
 
 export function useGenerateWorkout() {
   return useMutation({
@@ -18,44 +17,64 @@ export function useGenerateWorkout() {
       });
       
       if (!res.ok) throw new Error('Failed to generate workout');
-      
-      const responseData = await res.json();
-      const parsed = api.workouts.generate.responses[200].safeParse(responseData);
-      
-      if (!parsed.success) {
-        console.error('[Zod] generate workout validation failed:', parsed.error.format());
-        throw parsed.error;
-      }
-      return parsed.data;
+      return await res.json();
     },
   });
+}
+
+interface CompleteWorkoutData {
+  goalTag: string;
+  contextTag: string;
+  durationMinutes: number;
+  musclesTrained: string[];
+  exerciseNames: string[];
+  trainingTypes: string[];
+  exerciseCount: number;
 }
 
 export function useCompleteWorkout() {
   const queryClient = useQueryClient();
   
   return useMutation({
-    mutationFn: async (data: Omit<CompleteWorkoutInput, 'userId'>) => {
-      const validated = api.workouts.complete.input.parse({
-        ...data,
-        userId: MVP_USER_ID
-      });
-      
+    mutationFn: async (data: CompleteWorkoutData) => {
       const res = await fetch(api.workouts.complete.path, {
         method: api.workouts.complete.method,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(validated),
+        body: JSON.stringify({
+          userId: MVP_USER_ID,
+          goalTag: data.goalTag,
+          contextTag: data.contextTag,
+          durationMinutes: data.durationMinutes,
+          musclesTrained: data.musclesTrained,
+          exerciseNames: data.exerciseNames,
+          trainingTypes: data.trainingTypes,
+          exerciseCount: data.exerciseCount,
+        }),
         credentials: "include",
       });
       
       if (!res.ok) throw new Error('Failed to complete workout');
-      
-      const responseData = await res.json();
-      return api.workouts.complete.responses[200].parse(responseData);
+      return await res.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [api.user.get.path, MVP_USER_ID] });
-      queryClient.invalidateQueries({ queryKey: [api.workouts.history.path, MVP_USER_ID] });
+      queryClient.invalidateQueries({ queryKey: ["/api/social/posts"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/history"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/daily-summary"] });
+    },
+  });
+}
+
+export function useRerollExercise() {
+  return useMutation({
+    mutationFn: async (data: { excludeIds: number[]; goalTag: string; contextTag: string }) => {
+      const res = await fetch("/api/workouts/reroll", {
+        method: "POST",
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+        credentials: "include",
+      });
+      if (!res.ok) throw new Error('Failed to reroll');
+      return await res.json();
     },
   });
 }
