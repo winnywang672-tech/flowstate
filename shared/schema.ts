@@ -8,6 +8,8 @@ export const users = pgTable("users", {
   feedbackMode: text("feedback_mode").notNull().default("quiet"),
   currentStreak: integer("current_streak").notNull().default(0),
   lastWorkoutAt: timestamp("last_workout_at"),
+  recentExerciseIds: jsonb("recent_exercise_ids").$type<number[]>().notNull().default([]),
+  recentBodyRegions: jsonb("recent_body_regions").$type<string[]>().notNull().default([]),
 });
 
 export const socialPosts = pgTable("social_posts", {
@@ -16,6 +18,7 @@ export const socialPosts = pgTable("social_posts", {
   content: text("content").notNull(),
   workoutStats: jsonb("workout_stats").$type<{ duration: number; exercises: number; muscleGroups: string[] }>().notNull(),
   likes: integer("likes").notNull().default(0),
+  visibility: text("visibility").notNull().default("public"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -43,6 +46,8 @@ export const exercises = pgTable("exercises", {
   bodyRegion: text("body_region").notNull(),
   difficulty: text("difficulty").notNull(),
   equipment: text("equipment").notNull(),
+  intensityScore: integer("intensity_score").notNull().default(5),
+  movementPattern: text("movement_pattern").notNull().default("stabilize"),
   goalTags: jsonb("goal_tags").$type<string[]>().notNull(),
   contextTags: jsonb("context_tags").$type<string[]>().notNull(),
   primaryMuscles: text("primary_muscles").notNull(),
@@ -67,7 +72,7 @@ export const workoutHistory = pgTable("workout_history", {
   completedAt: timestamp("completed_at").defaultNow().notNull(),
 });
 
-export const insertUserSchema = createInsertSchema(users).omit({ id: true, currentStreak: true, lastWorkoutAt: true });
+export const insertUserSchema = createInsertSchema(users).omit({ id: true, currentStreak: true, lastWorkoutAt: true, recentExerciseIds: true, recentBodyRegions: true });
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
 
