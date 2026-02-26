@@ -1,0 +1,279 @@
+一、历史训练可点击进入详情页（必须做）
+
+你现在有：
+
+GET /api/user/1/history
+
+但只是列表展示。
+
+升级方案
+
+新增接口：
+
+GET /api/workouts/:id
+
+返回完整结构：
+
+{
+  "id": 10,
+  "goalTag": "程序员",
+  "contextTag": "Commute",
+  "durationMinutes": 5,
+  "intensityLevel": "moderate",
+  "exercises": [
+    {
+      "name": "手腕屈伸拉伸",
+      "sets": 2,
+      "reps": 15,
+      "primaryMuscles": "腕屈肌群",
+      "benefits": "...",
+      "lifeConnection": "..."
+    }
+  ],
+  "muscleDistribution": {
+    "upper_body": 100
+  }
+}
+
+然后：
+
+👉 history 列表每条可点击
+👉 进入 WorkoutDetail 页面
+👉 展示：
+
+当天训练结构
+
+强度等级
+
+具体动作
+
+肌肉分布
+
+当天总结
+
+这会让产品“沉淀价值”。
+
+二、时长分层逻辑必须升级（这是核心）
+
+你说得对。
+
+5分钟 ≠ 30分钟。
+
+现在你只是“抽两个”。
+
+应该做一个动作数量模型：
+
+时长	动作数量	每个动作组数
+5分钟	2个	1-2组
+10分钟	3个	2组
+15分钟	3-4个	2-3组
+20分钟	4-5个	2-3组
+30分钟	5-6个	3组
+45分钟	7-8个	3-4组
+60分钟	8-10个	3-4组
+
+生成逻辑：
+
+动作数量 = floor(duration / 6)
+
+但再加一个强度系数。
+
+三、增加“强度选择页面”（非常重要）
+
+你说得对。
+
+在时间选择后，增加一个页面：
+
+请选择今日强度
+
+轻恢复模式
+
+中等训练模式
+
+强化模式
+
+然后后台逻辑：
+
+强度系数 = 
+轻 = 0.8
+中 = 1.0
+强 = 1.3
+
+影响：
+
+组数增加
+
+reps增加
+
+动作数量增加
+
+intensityScore门槛提高
+
+例如：
+
+5分钟 + 强模式
+
+→ 2个动作
+→ 每个3组
+→ 减少休息时间
+
+而：
+
+5分钟 + 轻模式
+
+→ 2个动作
+→ 每个1组
+→ 偏向拉伸
+
+这才叫智能规划。
+
+四、动作说明升级成“三层解释模型”
+
+现在太简单。
+
+升级为：
+
+1️⃣ 肌肉激活
+
+主要肌群
+
+次级肌群
+
+动作模式（push/pull）
+
+2️⃣ 生理机制
+
+改善血液循环
+
+改善神经控制
+
+减少炎症压力
+
+3️⃣ 生活支持
+
+改善久坐问题
+
+预防腕管综合征
+
+提高打字稳定性
+
+这样就从“健身App”变成“人体科普App”。
+
+五、首页增加“人体结构科普模块”
+
+这个想法非常好。
+
+主页小区域：
+
+🧠 今日身体知识
+
+例如：
+
+“腓肠肌是下肢的‘第二心脏’，负责血液回流。”
+
+点击进入：
+
+→ 展示肌肉图
+→ 简单解释
+→ 推荐相关动作
+
+这是留存神器。
+
+六、算法层升级（必须做）
+
+现在你是：
+
+筛选 + 随机。
+
+升级成：
+
+生成步骤：
+
+过滤 goalTag
+
+过滤 contextTag
+
+根据强度过滤 difficulty
+
+根据 duration 计算动作数量
+
+根据 muscleBalance 优先补弱链条
+
+避免 recentExercises
+
+评分排序
+
+装配
+
+伪代码：
+
+candidate = filter(goal, context)
+candidate = filterByIntensity(candidate)
+candidate = avoidRecent(candidate)
+
+score each:
+  goal match 40%
+  weak muscle 20%
+  intensity match 20%
+  unused recently 20%
+
+sorted = sort(score desc)
+
+select until duration reached
+七、你现在最该新增的字段
+
+在 workouts 表里加：
+
+intensityLevel
+totalSets
+estimatedCalories
+muscleBalanceScore
+
+在 exercise 表里加：
+
+intensityScore
+complexityScore
+movementPattern
+fatigueImpact
+
+否则未来做不了数据智能。
+
+八、产品正在进化成什么？
+
+你现在的产品已经不是：
+
+“运动打卡工具”。
+
+而是：
+
+人体管理系统
+行为结构优化系统
+生活支持系统
+
+你正在做的是“运动OS”。
+
+九、给你一个优先升级顺序（现实可执行）
+
+第一步：
+
+历史详情页
+
+强度选择页面
+
+第二步：
+
+时长分层模型
+
+动作数量动态规划
+
+第三步：
+
+评分模型
+
+肌肉平衡统计
+
+第四步：
+
+科普模块
+
+推荐关联动作系统

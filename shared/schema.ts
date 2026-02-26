@@ -67,9 +67,12 @@ export const workoutHistory = pgTable("workout_history", {
   goalTag: text("goal_tag").notNull(),
   contextTag: text("context_tag").notNull(),
   durationMinutes: integer("duration_minutes").notNull(),
+  intensityLevel: text("intensity_level").notNull().default("R2"),
+  totalSets: integer("total_sets").notNull().default(0),
   musclesTrained: jsonb("muscles_trained").$type<string[]>().notNull().default([]),
   exerciseNames: jsonb("exercise_names").$type<string[]>().notNull().default([]),
   trainingTypes: jsonb("training_types").$type<string[]>().notNull().default([]),
+  exerciseData: jsonb("exercise_data").$type<any[]>().notNull().default([]),
   completedAt: timestamp("completed_at").defaultNow().notNull(),
 });
 
