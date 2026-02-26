@@ -8,7 +8,7 @@ import {
   Briefcase, Heart, Star, Sparkles, Coffee, Train, Home, 
   Dumbbell, TreePine, ArrowLeft, Loader2, Zap, Moon, RefreshCw, 
   ArrowUp, Wind, Sun, Laptop, Music, Brush, Trophy, Activity, Target,
-  Clock, Shield, Flame, ChevronRight, BarChart3
+  Clock, Shield, Flame, ChevronRight, BarChart3, AlertTriangle
 } from "lucide-react";
 
 const GOALS = [
@@ -115,6 +115,8 @@ export default function Wizard() {
   const [intensity, setIntensity] = useState<'R1' | 'R2' | 'R3'>('R2');
   const [duration, setDuration] = useState(0);
   const [previewExercises, setPreviewExercises] = useState<WorkoutExercise[]>([]);
+  const [fatigueWarning, setFatigueWarning] = useState<string | null>(null);
+  const [adjustedIntensity, setAdjustedIntensity] = useState<string | null>(null);
 
   const { mutateAsync: generateWorkout, isPending } = useGenerateWorkout();
   const { setWorkout } = useWorkoutStore();
@@ -142,13 +144,16 @@ export default function Wizard() {
     } else if (step === 3) {
       setDuration(val as number);
       try {
-        const exercises = await generateWorkout({
+        const response = await generateWorkout({
           goalTag: subGoal || goal,
           contextTag: context,
           durationMinutes: val as number,
           intensityMode: intensity,
         });
+        const exercises = response.exercises || response;
         setPreviewExercises(exercises);
+        setFatigueWarning(response.fatigueWarning || null);
+        setAdjustedIntensity(response.adjustedIntensity || null);
         setStep(4);
       } catch (err) {
         console.error(err);
@@ -157,19 +162,23 @@ export default function Wizard() {
   };
 
   const handleStartSession = () => {
-    setWorkout(previewExercises, subGoal || goal, context, duration, intensity);
+    const effectiveIntensity = (adjustedIntensity || intensity) as 'R1' | 'R2' | 'R3';
+    setWorkout(previewExercises, subGoal || goal, context, duration, effectiveIntensity);
     setLocation("/session");
   };
 
   const handleRegenerate = async () => {
     try {
-      const exercises = await generateWorkout({
+      const response = await generateWorkout({
         goalTag: subGoal || goal,
         contextTag: context,
         durationMinutes: duration,
         intensityMode: intensity,
       });
+      const exercises = response.exercises || response;
       setPreviewExercises(exercises);
+      setFatigueWarning(response.fatigueWarning || null);
+      setAdjustedIntensity(response.adjustedIntensity || null);
     } catch (err) {
       console.error(err);
     }
@@ -422,9 +431,21 @@ export default function Wizard() {
               <div className="text-center mb-8">
                 <h1 className="text-3xl md:text-4xl font-display font-bold mb-2">训练方案预览</h1>
                 <p className="text-muted-foreground">
-                  {subGoal || goal} · {context} · {intensity} · {duration}分钟
+                  {subGoal || goal} · {context} · {adjustedIntensity || intensity} · {duration}分钟
                 </p>
               </div>
+
+              {fatigueWarning && (
+                <motion.div
+                  initial={{ opacity: 0, y: -10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  className="flex items-center gap-3 p-4 mb-4 bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800 rounded-2xl"
+                  data-testid="fatigue-warning"
+                >
+                  <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400 flex-shrink-0" />
+                  <p className="text-sm text-amber-800 dark:text-amber-200 font-medium">{fatigueWarning}</p>
+                </motion.div>
+              )}
 
               <div className="grid grid-cols-3 gap-4 mb-8">
                 <div className="bg-card border border-border rounded-2xl p-5 text-center">
@@ -445,36 +466,47 @@ export default function Wizard() {
               </div>
 
               <div className="space-y-3 mb-8 max-h-[45vh] overflow-y-auto pr-2">
-                {previewExercises.map((e, i) => (
-                  <motion.div
-                    key={e.id}
-                    initial={{ opacity: 0, x: -20 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ delay: i * 0.08 }}
-                    className="flex items-center gap-4 p-5 bg-card border border-border rounded-2xl"
-                    data-testid={`preview-exercise-${i}`}
-                  >
-                    <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center font-display font-bold text-lg">
-                      {i + 1}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <h3 className="font-bold text-base truncate">{e.name}</h3>
-                      <div className="flex items-center gap-2 mt-1">
-                        <span className="text-xs px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 font-bold">
-                          {categoryLabel[e.category] || e.category}
-                        </span>
-                        <span className="text-xs px-2 py-0.5 rounded-full bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300 font-bold">
-                          {regionLabel[e.bodyRegion] || e.bodyRegion}
-                        </span>
-                        <span className="text-xs text-muted-foreground">{e.movementPattern}</span>
+                {previewExercises.map((e: any, i: number) => {
+                  const roleColors: Record<string, string> = {
+                    "激活": "bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300",
+                    "主训练": "bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300",
+                    "收尾恢复": "bg-violet-100 dark:bg-violet-900/30 text-violet-700 dark:text-violet-300",
+                  };
+                  return (
+                    <motion.div
+                      key={e.id}
+                      initial={{ opacity: 0, x: -20 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      transition={{ delay: i * 0.08 }}
+                      className="flex items-center gap-4 p-5 bg-card border border-border rounded-2xl"
+                      data-testid={`preview-exercise-${i}`}
+                    >
+                      <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center font-display font-bold text-lg">
+                        {i + 1}
                       </div>
-                    </div>
-                    <div className="text-right flex-shrink-0">
-                      <p className="font-bold text-sm">{e.sets}组 × {e.reps}{e.durationTypeTag === "time_based" ? "秒" : "次"}</p>
-                      <p className="text-xs text-muted-foreground">~{Math.round((e.estimatedSeconds || 0) / 60)}分钟</p>
-                    </div>
-                  </motion.div>
-                ))}
+                      <div className="flex-1 min-w-0">
+                        <h3 className="font-bold text-base truncate">{e.name}</h3>
+                        <div className="flex items-center gap-2 mt-1 flex-wrap">
+                          {e.roleLabel && (
+                            <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${roleColors[e.roleLabel] || "bg-secondary text-muted-foreground"}`}>
+                              {e.roleLabel}
+                            </span>
+                          )}
+                          <span className="text-xs px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 font-bold">
+                            {categoryLabel[e.category] || e.category}
+                          </span>
+                          <span className="text-xs px-2 py-0.5 rounded-full bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300 font-bold">
+                            {regionLabel[e.bodyRegion] || e.bodyRegion}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="text-right flex-shrink-0">
+                        <p className="font-bold text-sm">{e.sets}组 × {e.reps}{e.durationTypeTag === "time_based" ? "秒" : "次"}</p>
+                        <p className="text-xs text-muted-foreground">~{Math.round((e.estimatedSeconds || 0) / 60)}分钟</p>
+                      </div>
+                    </motion.div>
+                  );
+                })}
               </div>
 
               <div className="flex gap-3">

@@ -164,6 +164,17 @@ export default function WorkoutSession() {
 
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
+            <div className="flex items-center gap-3 mb-1">
+              {(activeExercise as any).roleLabel && (
+                <span className={`text-xs font-bold px-3 py-1 rounded-full ${
+                  (activeExercise as any).roleLabel === "激活" ? "bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300" :
+                  (activeExercise as any).roleLabel === "收尾恢复" ? "bg-violet-100 dark:bg-violet-900/30 text-violet-700 dark:text-violet-300" :
+                  "bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300"
+                }`} data-testid="text-exercise-role">
+                  {(activeExercise as any).roleLabel}
+                </span>
+              )}
+            </div>
             <h1 data-testid="text-exercise-name" className="text-3xl md:text-4xl font-display font-bold">{activeExercise.name}</h1>
             <div className="flex flex-wrap gap-2 mt-3">
               <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300">
@@ -326,6 +337,7 @@ export default function WorkoutSession() {
                 }`}
               >
                 {i < currentIndex && <CheckCircle2 className="w-3 h-3 inline mr-1" />}
+                {(e as any).roleLabel && <span className="text-[9px] opacity-60 mr-1">[{(e as any).roleLabel}]</span>}
                 {e.name.slice(0, 6)}
               </div>
             ))}

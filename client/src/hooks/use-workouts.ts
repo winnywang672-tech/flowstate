@@ -117,3 +117,9 @@ export function useMuscleKnowledge() {
     queryKey: ["/api/muscle-knowledge"],
   });
 }
+
+export function useWeeklyTrend() {
+  return useQuery({
+    queryKey: ["/api/weekly-trend"],
+  });
+}

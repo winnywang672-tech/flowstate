@@ -1,11 +1,12 @@
 import { Link } from "wouter";
 import { useUser, useUserHistory } from "@/hooks/use-user";
-import { useMuscleKnowledge } from "@/hooks/use-workouts";
+import { useMuscleKnowledge, useWeeklyTrend } from "@/hooks/use-workouts";
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { 
-  ArrowRight, Flame, PlayCircle, History, Clock, Zap, 
-  Brain, Activity, Target, Dumbbell, ChevronRight
+  ArrowRight, Flame, History, Clock, Zap, 
+  Brain, Activity, Target, Dumbbell, ChevronRight,
+  TrendingUp, AlertTriangle, BarChart3
 } from "lucide-react";
 import { motion } from "framer-motion";
 
@@ -31,6 +32,7 @@ export default function Home() {
   const { data: history, isLoading: loadingHistory } = useUserHistory();
   const { data: summary } = useQuery({ queryKey: ["/api/daily-summary"] });
   const { data: muscleKnowledge } = useMuscleKnowledge();
+  const { data: weeklyTrend } = useWeeklyTrend();
 
   if (loadingUser || loadingHistory) {
     return (
@@ -146,6 +148,90 @@ export default function Home() {
           ))}
         </div>
       </section>
+
+      {weeklyTrend && (weeklyTrend as any).totalSessions > 0 && (
+        <section>
+          <h2 className="text-lg font-display font-bold mb-4 flex items-center gap-2">
+            <TrendingUp className="w-5 h-5 text-primary" /> 7日趋势
+          </h2>
+
+          <div className="grid grid-cols-3 gap-3 mb-4">
+            <div className="bg-card border border-border rounded-2xl p-4 text-center">
+              <p className="text-2xl font-display font-bold" data-testid="text-weekly-sessions">{(weeklyTrend as any).totalSessions}</p>
+              <p className="text-[10px] text-muted-foreground">次训练</p>
+            </div>
+            <div className="bg-card border border-border rounded-2xl p-4 text-center">
+              <p className="text-2xl font-display font-bold" data-testid="text-weekly-minutes">{(weeklyTrend as any).totalMinutes}</p>
+              <p className="text-[10px] text-muted-foreground">总分钟</p>
+            </div>
+            <div className="bg-card border border-border rounded-2xl p-4 text-center">
+              <p className="text-2xl font-display font-bold" data-testid="text-weekly-active-days">{(weeklyTrend as any).activeDays}</p>
+              <p className="text-[10px] text-muted-foreground">活跃天</p>
+            </div>
+          </div>
+
+          <div className="bg-card border border-border rounded-2xl p-5 mb-4">
+            <h3 className="text-sm font-bold mb-3 flex items-center gap-2">
+              <BarChart3 className="w-4 h-4 text-primary" /> 肌群平衡
+            </h3>
+            <div className="space-y-2">
+              {Object.entries((weeklyTrend as any).regionPercentages || {}).map(([region, pct]) => (
+                <div key={region}>
+                  <div className="flex justify-between mb-1">
+                    <span className="text-xs font-medium">{regionLabel[region] || region}</span>
+                    <span className="text-xs text-muted-foreground">{pct as number}%</span>
+                  </div>
+                  <div className="w-full h-2 bg-secondary rounded-full overflow-hidden">
+                    <motion.div
+                      className={`h-full rounded-full ${
+                        (pct as number) < 10 ? "bg-red-400" :
+                        (pct as number) > 50 ? "bg-amber-400" :
+                        "bg-emerald-400"
+                      }`}
+                      initial={{ width: 0 }}
+                      animate={{ width: `${pct}%` }}
+                      transition={{ duration: 0.8, ease: "easeOut" }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-3 flex items-center gap-2">
+              <span className="text-[10px] text-muted-foreground">疲劳度</span>
+              <div className="flex-1 h-2 bg-secondary rounded-full overflow-hidden">
+                <motion.div
+                  className={`h-full rounded-full ${
+                    (weeklyTrend as any).fatigueStatus === "high" ? "bg-red-400" :
+                    (weeklyTrend as any).fatigueStatus === "moderate" ? "bg-amber-400" :
+                    "bg-emerald-400"
+                  }`}
+                  initial={{ width: 0 }}
+                  animate={{ width: `${(weeklyTrend as any).fatigueLevel}%` }}
+                  transition={{ duration: 0.8 }}
+                />
+              </div>
+              <span className="text-[10px] font-bold text-muted-foreground" data-testid="text-fatigue-level">{(weeklyTrend as any).fatigueLevel}%</span>
+            </div>
+          </div>
+
+          {((weeklyTrend as any).recommendations || []).length > 0 && (
+            <div className="bg-amber-50/50 dark:bg-amber-950/10 border border-amber-200/50 dark:border-amber-800/30 rounded-2xl p-4">
+              <h3 className="text-sm font-bold mb-2 flex items-center gap-2 text-amber-700 dark:text-amber-300">
+                <AlertTriangle className="w-4 h-4" /> 智能建议
+              </h3>
+              <ul className="space-y-1">
+                {((weeklyTrend as any).recommendations as string[]).map((rec: string, i: number) => (
+                  <li key={i} className="text-xs text-amber-800 dark:text-amber-200 flex items-start gap-2">
+                    <span className="text-amber-500 mt-0.5">•</span>
+                    <span>{rec}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </section>
+      )}
 
       {muscleKnowledge && (
         <section>

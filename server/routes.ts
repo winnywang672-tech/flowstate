@@ -16,6 +16,104 @@ const INTENSITY_CONFIG = {
   R3: { setsMultiplier: 1.3, repsMultiplier: 1.2, restSeconds: 30, categoryWeights: { stretch: 0.5, yoga: 0.6, rehab: 0.5, strength: 1.5, cardio: 1.3, sport: 1.2 }, difficultyPref: "intermediate" },
 };
 
+type ExerciseRole = "activation" | "primary" | "finisher";
+
+const STRUCTURE_TEMPLATES: Record<number, ExerciseRole[]> = {
+  2: ["activation", "primary"],
+  3: ["activation", "primary", "finisher"],
+  4: ["activation", "primary", "primary", "finisher"],
+  5: ["activation", "primary", "primary", "primary", "finisher"],
+  6: ["activation", "activation", "primary", "primary", "primary", "finisher"],
+  8: ["activation", "activation", "primary", "primary", "primary", "primary", "primary", "finisher"],
+  10: ["activation", "activation", "primary", "primary", "primary", "primary", "primary", "primary", "primary", "finisher"],
+};
+
+function getStructureTemplate(count: number): ExerciseRole[] {
+  if (STRUCTURE_TEMPLATES[count]) return STRUCTURE_TEMPLATES[count];
+  const template: ExerciseRole[] = ["activation"];
+  for (let i = 1; i < count - 1; i++) template.push("primary");
+  template.push("finisher");
+  return template;
+}
+
+function deriveExerciseRole(e: Exercise): ExerciseRole {
+  if (e.category === "stretch" || e.category === "yoga") {
+    if (e.difficulty === "beginner" && (e.fatigueImpact || 3) <= 2) return "finisher";
+    return "activation";
+  }
+  if (e.category === "rehab") {
+    if ((e.fatigueImpact || 3) <= 2) return "activation";
+    return "primary";
+  }
+  if (e.category === "cardio") {
+    if (e.subtype === "aerobic" && e.difficulty === "beginner") return "activation";
+    return "primary";
+  }
+  if (e.category === "strength") {
+    if (e.difficulty === "advanced" || (e.intensityScore || 5) >= 7) return "primary";
+    if (e.difficulty === "beginner" && (e.fatigueImpact || 3) <= 2) return "activation";
+    return "primary";
+  }
+  return "primary";
+}
+
+function computeFatigueState(
+  recentBodyRegions: string[],
+  recentExerciseIds: number[],
+  history: { musclesTrained: string[]; exerciseData: any[]; completedAt: Date | string }[]
+): {
+  regionFatigue: Record<string, number>;
+  cumulativeFatigue: number;
+  consecutiveCoreDays: number;
+  shouldAutoRecover: boolean;
+} {
+  const regionFatigue: Record<string, number> = {};
+
+  const regionDecay = [1.0, 0.7, 0.4, 0.2];
+  for (let i = 0; i < Math.min(recentBodyRegions.length, 20); i++) {
+    const r = recentBodyRegions[i];
+    const decayIdx = Math.min(Math.floor(i / 5), regionDecay.length - 1);
+    regionFatigue[r] = (regionFatigue[r] || 0) + regionDecay[decayIdx];
+  }
+
+  let cumulativeFatigue = 0;
+  const now = Date.now();
+  const last3Days = history.filter(h => {
+    const t = new Date(h.completedAt).getTime();
+    return now - t < 3 * 24 * 60 * 60 * 1000;
+  });
+
+  for (const h of last3Days) {
+    const age = (now - new Date(h.completedAt).getTime()) / (24 * 60 * 60 * 1000);
+    const decay = Math.max(0, 1 - age / 3);
+    const sessionFatigue = (h.exerciseData || []).reduce((s: number, e: any) => s + (e.fatigueImpact || 3), 0);
+    cumulativeFatigue += sessionFatigue * decay;
+  }
+
+  let consecutiveCoreDays = 0;
+  const dayBuckets: Record<string, Set<string>> = {};
+  for (const h of history.slice(0, 20)) {
+    const d = new Date(h.completedAt).toDateString();
+    if (!dayBuckets[d]) dayBuckets[d] = new Set();
+    (h.musclesTrained || []).forEach((m: string) => dayBuckets[d].add(m));
+  }
+  const today = new Date();
+  for (let d = 1; d <= 7; d++) {
+    const checkDate = new Date(today);
+    checkDate.setDate(checkDate.getDate() - d);
+    const key = checkDate.toDateString();
+    if (dayBuckets[key]?.has("core")) {
+      consecutiveCoreDays++;
+    } else {
+      break;
+    }
+  }
+
+  const shouldAutoRecover = cumulativeFatigue > 30 || consecutiveCoreDays >= 3;
+
+  return { regionFatigue, cumulativeFatigue, consecutiveCoreDays, shouldAutoRecover };
+}
+
 function estimateExerciseSeconds(e: Exercise, sets: number, reps: number, restSeconds: number): number {
   if (e.durationTypeTag === "time_based") {
     return sets * reps + (sets - 1) * restSeconds;
@@ -29,9 +127,11 @@ function scoreExercise(
   goalTag: string,
   contextTag: string,
   recentExerciseIds: number[],
-  recentBodyRegions: string[],
+  regionFatigue: Record<string, number>,
   intensityMode: string,
-  selectedRegions: Set<string>
+  selectedRegions: Set<string>,
+  targetRole: ExerciseRole,
+  cumulativeFatigue: number
 ): number {
   let score = 0;
 
@@ -47,13 +147,10 @@ function scoreExercise(
     score += 0.05;
   }
 
-  const regionCounts: Record<string, number> = {};
-  for (const r of recentBodyRegions) {
-    regionCounts[r] = (regionCounts[r] || 0) + 1;
-  }
-  const totalRegionCount = recentBodyRegions.length || 1;
-  const regionPct = (regionCounts[e.bodyRegion] || 0) / totalRegionCount;
-  score += (1 - regionPct) * 0.2;
+  const myRegionFatigue = regionFatigue[e.bodyRegion] || 0;
+  const maxFatigue = Math.max(1, ...Object.values(regionFatigue));
+  const fatiguePenalty = myRegionFatigue / maxFatigue;
+  score += (1 - fatiguePenalty) * 0.2;
 
   const config = INTENSITY_CONFIG[intensityMode as keyof typeof INTENSITY_CONFIG] || INTENSITY_CONFIG.R2;
   if (e.difficulty === config.difficultyPref) {
@@ -67,7 +164,9 @@ function scoreExercise(
   const categoryWeight = (config.categoryWeights as any)[e.category] || 1.0;
   score *= categoryWeight;
 
-  if (!recentExerciseIds.includes(e.id)) {
+  if (recentExerciseIds.includes(e.id)) {
+    score *= 0.5;
+  } else {
     score += 0.1;
   }
 
@@ -75,7 +174,29 @@ function scoreExercise(
     score += 0.15;
   }
 
-  score += Math.random() * 0.05;
+  const exerciseRole = deriveExerciseRole(e);
+  if (exerciseRole === targetRole) {
+    score *= 1.3;
+  } else if (
+    (targetRole === "activation" && exerciseRole === "finisher") ||
+    (targetRole === "finisher" && exerciseRole === "activation")
+  ) {
+    score *= 0.9;
+  } else {
+    score *= 0.7;
+  }
+
+  if (cumulativeFatigue > 20) {
+    const fatigueMultiplier = Math.max(0.5, 1 - (cumulativeFatigue - 20) / 40);
+    if (e.category === "strength" || e.category === "cardio") {
+      score *= fatigueMultiplier;
+    }
+    if (e.category === "stretch" || e.category === "yoga" || e.category === "rehab") {
+      score *= (2 - fatigueMultiplier);
+    }
+  }
+
+  score += Math.random() * 0.03;
 
   return score;
 }
@@ -116,12 +237,22 @@ export async function registerRoutes(
       const input = api.workouts.generate.input.parse(req.body);
       const allExercises = await storage.getAllExercises();
       const user = await storage.getUser(1);
+      const history = await storage.getWorkoutHistory(1);
 
-      const intensityMode = input.intensityMode || "R2";
-      const config = INTENSITY_CONFIG[intensityMode as keyof typeof INTENSITY_CONFIG] || INTENSITY_CONFIG.R2;
-
+      let intensityMode = input.intensityMode || "R2";
       const recentExerciseIds = user?.recentExerciseIds || [];
       const recentBodyRegions = user?.recentBodyRegions || [];
+
+      const fatigueState = computeFatigueState(recentBodyRegions, recentExerciseIds, history);
+
+      if (fatigueState.shouldAutoRecover && intensityMode === "R3") {
+        intensityMode = "R2";
+      }
+      if (fatigueState.shouldAutoRecover && intensityMode === "R2" && fatigueState.cumulativeFatigue > 35) {
+        intensityMode = "R1";
+      }
+
+      const config = INTENSITY_CONFIG[intensityMode as keyof typeof INTENSITY_CONFIG] || INTENSITY_CONFIG.R2;
 
       const closestDuration = Object.keys(DURATION_EXERCISE_MAP)
         .map(Number)
@@ -131,24 +262,31 @@ export async function registerRoutes(
       if (intensityMode === "R3") targetCount = Math.max(targetCount, Math.ceil(targetCount * 1.1));
       if (intensityMode === "R1") targetCount = Math.max(2, Math.floor(targetCount * 0.9));
 
+      const structureTemplate = getStructureTemplate(targetCount);
+
       const pool = allExercises.filter(e =>
         e.goalTags.includes(input.goalTag) || e.goalTags.includes("通用") || e.contextTags.includes(input.contextTag)
       );
       const candidatePool = pool.length >= targetCount ? pool : allExercises;
 
-      const selected: Exercise[] = [];
+      const selected: (Exercise & { role: ExerciseRole })[] = [];
       const selectedRegions = new Set<string>();
       const usedIds = new Set<number>();
       const timeBudget = input.durationMinutes * 60;
       let totalTime = 0;
 
-      while (selected.length < targetCount && totalTime < timeBudget * 1.1) {
+      for (const targetRole of structureTemplate) {
         const remaining = candidatePool.filter(e => !usedIds.has(e.id));
         if (remaining.length === 0) break;
 
         const scored = remaining.map(e => ({
           exercise: e,
-          score: scoreExercise(e, input.goalTag, input.contextTag, recentExerciseIds, recentBodyRegions, intensityMode, selectedRegions)
+          score: scoreExercise(
+            e, input.goalTag, input.contextTag,
+            recentExerciseIds, fatigueState.regionFatigue,
+            intensityMode, selectedRegions, targetRole,
+            fatigueState.cumulativeFatigue
+          )
         }));
         scored.sort((a, b) => b.score - a.score);
 
@@ -159,21 +297,46 @@ export async function registerRoutes(
 
         if (selected.length >= 2 && totalTime + estTime > timeBudget * 1.2) break;
 
-        selected.push(pick.exercise);
+        selected.push({ ...pick.exercise, role: targetRole });
         selectedRegions.add(pick.exercise.bodyRegion);
         usedIds.add(pick.exercise.id);
         totalTime += estTime;
       }
 
+      const roleLabel: Record<ExerciseRole, string> = {
+        activation: "激活",
+        primary: "主训练",
+        finisher: "收尾恢复",
+      };
+
       const result = selected.map(e => {
         const sets = Math.max(1, Math.round(e.baseSets * config.setsMultiplier));
         const reps = Math.max(1, Math.round(e.baseReps * config.repsMultiplier));
         const estimatedSeconds = estimateExerciseSeconds(e, sets, reps, config.restSeconds);
-        const s = scoreExercise(e, input.goalTag, input.contextTag, recentExerciseIds, recentBodyRegions, intensityMode, selectedRegions);
-        return { ...e, sets, reps, estimatedSeconds, score: Math.round(s * 100) / 100 };
+        const s = scoreExercise(
+          e, input.goalTag, input.contextTag,
+          recentExerciseIds, fatigueState.regionFatigue,
+          intensityMode, selectedRegions, e.role,
+          fatigueState.cumulativeFatigue
+        );
+        return {
+          ...e,
+          sets, reps, estimatedSeconds,
+          score: Math.round(s * 100) / 100,
+          role: e.role,
+          roleLabel: roleLabel[e.role],
+        };
       });
+
+      const responseExtra: any = {};
+      if (fatigueState.shouldAutoRecover) {
+        responseExtra.fatigueWarning = fatigueState.cumulativeFatigue > 35
+          ? "身体累积疲劳较高，系统已自动切换为恢复模式"
+          : "近期训练较密集，系统已适当降低强度";
+        responseExtra.adjustedIntensity = intensityMode;
+      }
       
-      res.json(result);
+      res.json({ exercises: result, ...responseExtra });
     } catch (err) {
       if (err instanceof z.ZodError) {
         return res.status(400).json({ message: err.errors[0].message });
@@ -189,22 +352,42 @@ export async function registerRoutes(
       const allExercises = await storage.getAllExercises();
       const excluded = new Set(excludeIds || []);
       const config = INTENSITY_CONFIG[(intensityMode || "R2") as keyof typeof INTENSITY_CONFIG] || INTENSITY_CONFIG.R2;
+      const user = await storage.getUser(1);
+      const recentExerciseIds = user?.recentExerciseIds || [];
 
       const pool = allExercises.filter(e =>
         !excluded.has(e.id) &&
         (e.goalTags.includes(goalTag) || e.goalTags.includes("通用") || e.contextTags.includes(contextTag))
       );
       const fallback = allExercises.filter(e => !excluded.has(e.id));
-      const candidates = pool.length > 0 ? pool : fallback;
+      let candidates = pool.length > 0 ? pool : fallback;
+
+      candidates = candidates.filter(e => !recentExerciseIds.includes(e.id));
+      if (candidates.length === 0) {
+        candidates = pool.length > 0 ? pool : fallback;
+      }
 
       if (candidates.length === 0) {
         return res.json(null);
       }
-      const pick = candidates[Math.floor(Math.random() * candidates.length)];
+
+      const scored = candidates.map(e => {
+        let s = 0;
+        if (e.goalTags.includes(goalTag)) s += 0.4;
+        if (e.contextTags.includes(contextTag)) s += 0.2;
+        if (!recentExerciseIds.includes(e.id)) s += 0.3;
+        s += Math.random() * 0.1;
+        return { exercise: e, score: s };
+      });
+      scored.sort((a, b) => b.score - a.score);
+
+      const pick = scored[0].exercise;
       const sets = Math.max(1, Math.round(pick.baseSets * config.setsMultiplier));
       const reps = Math.max(1, Math.round(pick.baseReps * config.repsMultiplier));
       const estimatedSeconds = estimateExerciseSeconds(pick, sets, reps, config.restSeconds);
-      res.json({ ...pick, sets, reps, estimatedSeconds, score: 0.5 });
+      const role = deriveExerciseRole(pick);
+      const roleLabel: Record<ExerciseRole, string> = { activation: "激活", primary: "主训练", finisher: "收尾恢复" };
+      res.json({ ...pick, sets, reps, estimatedSeconds, score: 0.5, role, roleLabel: roleLabel[role] });
     } catch (err) {
       res.status(500).json({ message: "Internal server error" });
     }
@@ -282,7 +465,6 @@ export async function registerRoutes(
 
       const muscles = musclesTrained;
       const types = trainingTypes;
-      const strengthPct = types.filter((t: string) => t === "strength").length / Math.max(types.length, 1);
       const summary = `完成了 ${input.durationMinutes} 分钟的 ${input.goalTag} 训练（${intensityLevel}）！主要锻炼：${muscles.slice(0, 3).join(", ")}。共 ${exerciseNames.length} 个动作 ${totalSets} 组。`;
 
       await storage.createSocialPost({
@@ -381,6 +563,118 @@ export async function registerRoutes(
       typeDistribution,
       exerciseNames: todaySessions.flatMap(h => h.exerciseNames || [])
     });
+  });
+
+  app.get("/api/weekly-trend", async (_req, res) => {
+    try {
+      const history = await storage.getWorkoutHistory(1);
+      const now = new Date();
+      const weekAgo = new Date(now);
+      weekAgo.setDate(weekAgo.getDate() - 7);
+      const weekSessions = history.filter(h => new Date(h.completedAt) >= weekAgo);
+
+      const regionMinutes: Record<string, number> = { upper_body: 0, lower_body: 0, core: 0, full_body: 0 };
+      const typeCounts: Record<string, number> = {};
+      let totalMinutes = 0;
+      let totalSessions = weekSessions.length;
+
+      const dailyData: Record<string, { minutes: number; sessions: number }> = {};
+      for (let d = 6; d >= 0; d--) {
+        const date = new Date(now);
+        date.setDate(date.getDate() - d);
+        const key = date.toISOString().slice(0, 10);
+        dailyData[key] = { minutes: 0, sessions: 0 };
+      }
+
+      for (const s of weekSessions) {
+        totalMinutes += s.durationMinutes;
+        const dayKey = new Date(s.completedAt).toISOString().slice(0, 10);
+        if (dailyData[dayKey]) {
+          dailyData[dayKey].minutes += s.durationMinutes;
+          dailyData[dayKey].sessions += 1;
+        }
+
+        const regions = s.musclesTrained || [];
+        const perRegionShare = s.durationMinutes / Math.max(regions.length, 1);
+        regions.forEach((r: string) => {
+          if (regionMinutes[r] !== undefined) regionMinutes[r] += perRegionShare;
+        });
+
+        (s.trainingTypes || []).forEach((t: string) => {
+          typeCounts[t] = (typeCounts[t] || 0) + 1;
+        });
+      }
+
+      const totalRegionMinutes = Object.values(regionMinutes).reduce((a, b) => a + b, 0) || 1;
+      const regionPercentages: Record<string, number> = {};
+      Object.entries(regionMinutes).forEach(([k, v]) => {
+        regionPercentages[k] = Math.round((v / totalRegionMinutes) * 100);
+      });
+
+      const regionLabels: Record<string, string> = {
+        upper_body: "上肢", lower_body: "下肢", core: "核心", full_body: "全身"
+      };
+
+      const imbalances: string[] = [];
+      const recommendations: string[] = [];
+
+      Object.entries(regionPercentages).forEach(([region, pct]) => {
+        if (pct < 10 && totalSessions >= 3) {
+          imbalances.push(`${regionLabels[region] || region}训练不足（仅${pct}%）`);
+          recommendations.push(`建议增加${regionLabels[region] || region}训练，补强薄弱环节`);
+        }
+        if (pct > 50 && totalSessions >= 3) {
+          imbalances.push(`${regionLabels[region] || region}训练偏重（${pct}%）`);
+          recommendations.push(`${regionLabels[region] || region}已充分训练，可以分配更多时间给其他部位`);
+        }
+      });
+
+      const typeTotal = Object.values(typeCounts).reduce((a, b) => a + b, 0) || 1;
+      const stretchPct = ((typeCounts["stretch"] || 0) + (typeCounts["yoga"] || 0)) / typeTotal * 100;
+      const strengthPct = ((typeCounts["strength"] || 0)) / typeTotal * 100;
+      
+      if (stretchPct < 15 && totalSessions >= 3) {
+        recommendations.push("拉伸和柔韧性训练不足，建议增加拉伸类动作");
+      }
+      if (strengthPct < 15 && totalSessions >= 5) {
+        recommendations.push("力量训练比例偏低，建议适当增加无氧训练");
+      }
+
+      const activeDays = Object.values(dailyData).filter(d => d.sessions > 0).length;
+      if (activeDays <= 2 && totalSessions > 0) {
+        recommendations.push("训练天数较少，建议分散到更多天，每次时间可以短一些");
+      }
+
+      const user = await storage.getUser(1);
+      const fatigueState = computeFatigueState(
+        user?.recentBodyRegions || [],
+        user?.recentExerciseIds || [],
+        history
+      );
+
+      res.json({
+        totalSessions,
+        totalMinutes: Math.round(totalMinutes),
+        activeDays,
+        regionPercentages,
+        typeDistribution: Object.entries(typeCounts).map(([type, count]) => ({
+          type,
+          count,
+          percentage: Math.round((count / typeTotal) * 100)
+        })),
+        dailyData: Object.entries(dailyData).map(([date, data]) => ({
+          date,
+          ...data,
+        })),
+        imbalances,
+        recommendations,
+        fatigueLevel: Math.min(100, Math.round(fatigueState.cumulativeFatigue * 2)),
+        fatigueStatus: fatigueState.shouldAutoRecover ? "high" : fatigueState.cumulativeFatigue > 15 ? "moderate" : "low",
+      });
+    } catch (err) {
+      console.error("Weekly trend error:", err);
+      res.status(500).json({ message: "Internal server error" });
+    }
   });
 
   app.get("/api/daily-muscle-map", async (_req, res) => {
