@@ -35,6 +35,7 @@ export const api = {
         goalTag: z.string(),
         contextTag: z.string(),
         durationMinutes: z.number(),
+        intensityMode: z.enum(['R1', 'R2', 'R3']).default('R2'),
       }),
       responses: {
         200: z.array(z.custom<typeof exercises.$inferSelect & { sets: number, reps: number }>()),
