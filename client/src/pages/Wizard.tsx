@@ -200,17 +200,17 @@ export default function Wizard() {
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
-      <div className="absolute top-6 left-6 z-10">
+      <div className="fixed top-0 left-0 right-0 z-30 flex items-center px-4 pt-5 pb-2 pointer-events-none">
         <button 
           onClick={handleBack}
           data-testid="button-back"
-          className="p-3 rounded-full hover:bg-secondary transition-colors group"
+          className="p-3 rounded-full hover:bg-secondary/80 bg-background/80 backdrop-blur-sm transition-colors group pointer-events-auto shadow-sm border border-border/50"
         >
           <ArrowLeft className="w-6 h-6 text-muted-foreground group-hover:text-foreground transition-colors" />
         </button>
       </div>
 
-      <div className="h-1 w-full bg-secondary fixed top-0 left-0 z-20">
+      <div className="h-1 w-full bg-secondary fixed top-0 left-0 z-40">
         <motion.div 
           className="h-full bg-primary"
           initial={{ width: "15%" }}
@@ -447,20 +447,40 @@ export default function Wizard() {
                 </motion.div>
               )}
 
+              <div className="bg-card border border-border rounded-2xl p-5 mb-4">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-sm font-medium">时间匹配</span>
+                  <span className="text-sm font-bold" data-testid="text-time-match">
+                    {Math.round(totalEstTime / 60)} / {duration} 分钟
+                  </span>
+                </div>
+                <div className="w-full h-3 bg-secondary rounded-full overflow-hidden">
+                  <motion.div 
+                    className={`h-full rounded-full ${
+                      totalEstTime / 60 >= duration * 0.8 ? "bg-emerald-400" :
+                      totalEstTime / 60 >= duration * 0.6 ? "bg-amber-400" : "bg-red-400"
+                    }`}
+                    initial={{ width: 0 }}
+                    animate={{ width: `${Math.min(100, (totalEstTime / 60 / duration) * 100)}%` }}
+                    transition={{ duration: 0.8, ease: "easeOut" }}
+                  />
+                </div>
+              </div>
+
               <div className="grid grid-cols-3 gap-4 mb-8">
                 <div className="bg-card border border-border rounded-2xl p-5 text-center">
                   <Clock className="w-5 h-5 text-primary mx-auto mb-2" />
-                  <p className="text-2xl font-display font-bold">{Math.round(totalEstTime / 60)}</p>
+                  <p className="text-2xl font-display font-bold" data-testid="text-est-minutes">{Math.round(totalEstTime / 60)}</p>
                   <p className="text-xs text-muted-foreground">预估分钟</p>
                 </div>
                 <div className="bg-card border border-border rounded-2xl p-5 text-center">
                   <Dumbbell className="w-5 h-5 text-blue-500 mx-auto mb-2" />
-                  <p className="text-2xl font-display font-bold">{previewExercises.length}</p>
+                  <p className="text-2xl font-display font-bold" data-testid="text-exercise-count">{previewExercises.length}</p>
                   <p className="text-xs text-muted-foreground">动作数量</p>
                 </div>
                 <div className="bg-card border border-border rounded-2xl p-5 text-center">
                   <BarChart3 className="w-5 h-5 text-orange-500 mx-auto mb-2" />
-                  <p className="text-2xl font-display font-bold">{totalSets}</p>
+                  <p className="text-2xl font-display font-bold" data-testid="text-total-sets">{totalSets}</p>
                   <p className="text-xs text-muted-foreground">总组数</p>
                 </div>
               </div>

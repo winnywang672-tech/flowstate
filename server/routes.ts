@@ -114,12 +114,17 @@ function computeFatigueState(
   return { regionFatigue, cumulativeFatigue, consecutiveCoreDays, shouldAutoRecover };
 }
 
+const TRANSITION_TIME = 45;
+
 function estimateExerciseSeconds(e: Exercise, sets: number, reps: number, restSeconds: number): number {
+  let workTime: number;
   if (e.durationTypeTag === "time_based") {
-    return sets * reps + (sets - 1) * restSeconds;
+    workTime = sets * reps + (sets - 1) * restSeconds;
+  } else {
+    const timePerRep = 4;
+    workTime = sets * (reps * timePerRep) + (sets - 1) * restSeconds;
   }
-  const timePerRep = 3;
-  return sets * (reps * timePerRep) + (sets - 1) * restSeconds;
+  return workTime + TRANSITION_TIME;
 }
 
 function scoreExercise(
@@ -309,10 +314,74 @@ export async function registerRoutes(
         finisher: "收尾恢复",
       };
 
-      const result = selected.map(e => {
+      let exercisePlan = selected.map(e => {
         const sets = Math.max(1, Math.round(e.baseSets * config.setsMultiplier));
         const reps = Math.max(1, Math.round(e.baseReps * config.repsMultiplier));
         const estimatedSeconds = estimateExerciseSeconds(e, sets, reps, config.restSeconds);
+        return { ...e, sets, reps, estimatedSeconds };
+      });
+
+      let planTotalTime = exercisePlan.reduce((s, e) => s + e.estimatedSeconds, 0);
+
+      if (planTotalTime < timeBudget * 0.8 && exercisePlan.length > 0) {
+        const deficit = timeBudget - planTotalTime;
+        const primaryExercises = exercisePlan.filter(e => e.role === "primary");
+        const scalable = primaryExercises.length > 0 ? primaryExercises : exercisePlan;
+
+        let remaining = deficit;
+        for (const ex of scalable) {
+          if (remaining <= 0) break;
+          const originalSets = ex.sets;
+          const maxAddSets = Math.min(3, Math.ceil(remaining / (estimateExerciseSeconds(ex, 1, ex.reps, config.restSeconds))));
+          const addSets = Math.max(1, maxAddSets);
+          ex.sets = originalSets + addSets;
+          ex.estimatedSeconds = estimateExerciseSeconds(ex, ex.sets, ex.reps, config.restSeconds);
+          const gained = ex.estimatedSeconds - estimateExerciseSeconds(ex, originalSets, ex.reps, config.restSeconds);
+          remaining -= gained;
+        }
+
+        planTotalTime = exercisePlan.reduce((s, e) => s + e.estimatedSeconds, 0);
+
+        if (planTotalTime < timeBudget * 0.7) {
+          const stillNeeded = timeBudget - planTotalTime;
+          const availableExtra = candidatePool.filter(e => !usedIds.has(e.id));
+          if (availableExtra.length > 0) {
+            const scored = availableExtra.map(e => ({
+              exercise: e,
+              score: scoreExercise(
+                e, input.goalTag, input.contextTag,
+                recentExerciseIds, fatigueState.regionFatigue,
+                intensityMode, selectedRegions, "primary" as ExerciseRole,
+                fatigueState.cumulativeFatigue
+              )
+            }));
+            scored.sort((a, b) => b.score - a.score);
+
+            let extraTime = 0;
+            for (const s of scored) {
+              if (extraTime >= stillNeeded) break;
+              const sets = Math.max(1, Math.round(s.exercise.baseSets * config.setsMultiplier));
+              const reps = Math.max(1, Math.round(s.exercise.baseReps * config.repsMultiplier));
+              const est = estimateExerciseSeconds(s.exercise, sets, reps, config.restSeconds);
+              const insertIdx = exercisePlan.length - 1;
+              exercisePlan.splice(insertIdx, 0, { ...s.exercise, role: "primary" as ExerciseRole, sets, reps, estimatedSeconds: est });
+              usedIds.add(s.exercise.id);
+              extraTime += est;
+            }
+          }
+        }
+      }
+
+      if (planTotalTime > timeBudget * 1.3 && exercisePlan.length > 0) {
+        for (const ex of exercisePlan) {
+          if (ex.sets > 2 && ex.role === "primary") {
+            ex.sets = Math.max(2, ex.sets - 1);
+            ex.estimatedSeconds = estimateExerciseSeconds(ex, ex.sets, ex.reps, config.restSeconds);
+          }
+        }
+      }
+
+      const result = exercisePlan.map(e => {
         const s = scoreExercise(
           e, input.goalTag, input.contextTag,
           recentExerciseIds, fatigueState.regionFatigue,
@@ -321,9 +390,7 @@ export async function registerRoutes(
         );
         return {
           ...e,
-          sets, reps, estimatedSeconds,
           score: Math.round(s * 100) / 100,
-          role: e.role,
           roleLabel: roleLabel[e.role],
         };
       });

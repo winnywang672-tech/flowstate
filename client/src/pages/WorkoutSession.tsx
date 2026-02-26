@@ -6,7 +6,7 @@ import { useCompleteWorkout, useRerollExercise, useRelatedExercises } from "@/ho
 import { 
   Play, Pause, Volume2, VolumeX, FastForward, CheckCircle2, ChevronRight, 
   Dumbbell, Activity, Link as LinkIcon, RefreshCw, Tag, Zap, 
-  Brain, Heart, Shield, Flame, Clock, BarChart3, ArrowRight
+  Brain, Heart, Shield, Flame, Clock, BarChart3, ArrowRight, ArrowLeft, X
 } from "lucide-react";
 
 const categoryLabel: Record<string, string> = {
@@ -111,10 +111,57 @@ export default function WorkoutSession() {
     setSpeed(s => s === 1 ? 1.25 : s === 1.25 ? 0.75 : 1);
   };
 
+  const [showExitConfirm, setShowExitConfirm] = useState(false);
+
+  const handleExit = () => {
+    setShowExitConfirm(true);
+  };
+
+  const confirmExit = () => {
+    setShowExitConfirm(false);
+    setLocation("/wizard");
+  };
+
   return (
     <div className="min-h-screen bg-background flex flex-col">
+      {showExitConfirm && (
+        <div className="fixed inset-0 z-[100] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+          <motion.div 
+            initial={{ scale: 0.9, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            className="bg-card border border-border rounded-2xl p-6 max-w-sm w-full shadow-xl"
+          >
+            <h3 className="text-lg font-bold mb-2">退出训练?</h3>
+            <p className="text-sm text-muted-foreground mb-6">当前训练进度将不会保存</p>
+            <div className="flex gap-3">
+              <button
+                data-testid="button-cancel-exit"
+                onClick={() => setShowExitConfirm(false)}
+                className="flex-1 py-3 rounded-xl font-bold bg-secondary text-secondary-foreground hover:bg-secondary/80 transition-colors"
+              >
+                继续训练
+              </button>
+              <button
+                data-testid="button-confirm-exit"
+                onClick={confirmExit}
+                className="flex-1 py-3 rounded-xl font-bold bg-destructive text-destructive-foreground hover:bg-destructive/80 transition-colors"
+              >
+                退出
+              </button>
+            </div>
+          </motion.div>
+        </div>
+      )}
+
       <div className="sticky top-0 z-50 glass px-4 py-4">
         <div className="max-w-4xl mx-auto flex items-center gap-4">
+          <button
+            data-testid="button-exit-session"
+            onClick={handleExit}
+            className="p-2 rounded-full hover:bg-secondary/80 transition-colors flex-shrink-0"
+          >
+            <ArrowLeft className="w-5 h-5 text-muted-foreground" />
+          </button>
           <div className="flex-1 bg-secondary rounded-full h-2 overflow-hidden">
             <motion.div 
               className="h-full bg-primary"
