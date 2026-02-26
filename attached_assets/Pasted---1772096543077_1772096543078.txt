@@ -1,0 +1,327 @@
+下面我分成四大升级方向，每一块都有：
+
+✅ 产品目标
+
+🧠 数据结构建议
+
+⚙ 技术实现建议
+
+🚀 未来扩展空间
+
+一、职业数据库升级（结构化重构）
+✅ 目标
+
+从“简单分类”升级为：
+
+职业 → 长期动作特征 → 常见身体负担 → 对应补偿训练标签
+
+🧠 数据结构建议（必须改成结构化JSON）
+
+不要简单数组，要改成结构对象：
+
+{
+  "job_id": "flight_attendant",
+  "name": "空乘",
+  "long_term_pattern": ["频繁抬举", "长时间站立"],
+  "risk_areas": ["肩部", "核心", "下肢疲劳"],
+  "recommended_focus": ["肩部稳定", "核心支撑", "下肢循环"]
+}
+⚙ 扩展职业维度建议（至少30种）
+
+建议增加：
+
+程序员
+
+会计
+
+医生
+
+护士
+
+钢琴老师
+
+网球教练
+
+销售
+
+司机
+
+服务员
+
+摄影师
+
+设计师
+
+外卖员
+
+教师
+
+银行柜员
+
+厨师
+
+舞蹈老师
+
+美甲师
+
+研究生
+
+大学生
+
+高中生
+
+宝妈
+
+创业者
+
+运动员
+
+自媒体从业者
+
+二、动作数据库扩展（核心工程）
+
+你说的重点对：
+
+至少 200–300 个动作
+每个类别至少 20 个
+随机抽取 2 个，且覆盖不同部位
+
+这必须系统化设计。
+
+✅ 分类结构建议
+
+动作必须有标准标签体系。
+
+{
+  "exercise_id": "squat_basic",
+  "name": "基础深蹲",
+  "category": "strength", 
+  "subtype": "anaerobic",
+  "primary_muscle": "quadriceps",
+  "secondary_muscle": ["glutes", "core"],
+  "body_region": "lower_body",
+  "difficulty": "beginner",
+  "equipment": "none",
+  "context_allowed": ["home", "gym"],
+  "duration_type": "rep_based"
+}
+📚 建议动作分类结构
+
+你至少要分为：
+
+1️⃣ 无氧（力量类）
+
+深蹲变式
+
+弓步变式
+
+俯卧撑变式
+
+核心类
+
+爆发力
+
+2️⃣ 有氧
+
+原地跑
+
+开合跳
+
+高抬腿
+
+波比跳
+
+3️⃣ 静态
+
+静态平板
+
+静态拉伸
+
+靠墙蹲
+
+4️⃣ 瑜伽
+
+下犬式
+
+战士式
+
+树式
+
+桥式
+
+5️⃣ 拉伸
+
+腘绳肌拉伸
+
+颈部放松
+
+肩部放松
+
+🧠 总体数量目标
+
+建议最小配置：
+
+下肢：60个
+
+上肢：50个
+
+核心：40个
+
+有氧：50个
+
+瑜伽/拉伸：60个
+
+总计：260+
+
+⚙ 随机抽取逻辑（重要）
+
+不要纯随机。
+
+要做到：
+
+抽 2 个
+
+必须不同 body_region
+
+伪逻辑：
+
+lower_body_exercises = filter(body_region="lower_body")
+upper_body_exercises = filter(body_region="upper_body")
+
+pick_one(lower_body_exercises)
+pick_one(upper_body_exercises)
+
+或者：
+
+根据职业风险区域补偿抽取。
+
+三、社交系统升级
+
+你现在只是基础结构的话，可以升级为：
+
+✅ 动态结构设计
+
+每个动态包含：
+
+{
+  "user_id": "",
+  "content_type": "daily_achievement",
+  "text": "今天完成了核心训练",
+  "exercise_summary": ["plank", "side plank"],
+  "like_count": 12,
+  "comment_count": 4,
+  "timestamp": ""
+}
+必须增加功能
+
+点赞
+
+评论
+
+删除动态
+
+私密/公开选择
+
+只给好友可见
+
+🚀 后期可以加
+
+连续天数徽章显示
+
+动态模板生成
+
+自动生成图片卡片
+
+四、每日计划自动填写系统
+
+你说的这个非常重要。
+
+功能目标
+
+训练完成后：
+
+自动统计：
+
+今日锻炼肌群
+
+今日训练类型比例（有氧/无氧）
+
+今日训练时长
+
+今日强度
+
+技术实现逻辑
+
+当用户完成动作时：
+
+for exercise in today_exercises:
+    muscle_list.add(exercise.primary_muscle)
+
+生成：
+
+今日主要锻炼：核心 + 下肢
+类型分布：力量 60% / 拉伸 40%
+
+自动填入“每日总结”。
+
+五、Surprise Persona 扩展数据库
+
+你必须做一个 persona → muscle mapping 表。
+
+例如：
+
+{
+  "persona": "football",
+  "focus_region": ["lower_body", "agility"],
+  "weakness_compensation": ["hip_flexor", "calf"],
+  "suggested_type": "dynamic"
+}
+
+至少准备：
+
+足球
+
+篮球
+
+游泳
+
+武术
+
+芭蕾
+
+瑜伽
+
+短跑
+
+举重
+
+登山
+
+舞蹈
+
+六、你现在最关键的升级优先级
+
+不要一次全做。
+
+优先级建议：
+
+1️⃣ 结构化动作数据库（最重要）
+2️⃣ 职业数据库扩展
+3️⃣ 随机抽取逻辑升级
+4️⃣ 每日总结自动生成
+5️⃣ 社交点赞评论系统
+6️⃣ Persona机制完善
+
+七、你真正需要的工程改造
+
+你现在如果代码是简单数组：
+
+必须升级为：
+
+标准化JSON数据模型
+
+可扩展数据库结构
+
+标签过滤抽取算法
+
+否则无法扩展到300动作。
