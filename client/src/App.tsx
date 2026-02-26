@@ -10,6 +10,7 @@ import Home from "@/pages/Home";
 import Wizard from "@/pages/Wizard";
 import WorkoutSession from "@/pages/WorkoutSession";
 import WorkoutComplete from "@/pages/WorkoutComplete";
+import WorkoutDetail from "@/pages/WorkoutDetail";
 import Settings from "@/pages/Settings";
 import Social from "@/pages/Social";
 import Plan from "@/pages/Plan";
@@ -23,6 +24,7 @@ function Router() {
       <Route path="/wizard" component={Wizard} />
       <Route path="/session" component={WorkoutSession} />
       <Route path="/complete" component={WorkoutComplete} />
+      <Route path="/history/:id" component={WorkoutDetail} />
       <Route path="/settings" component={Settings} />
       <Route component={NotFound} />
     </Switch>

@@ -1,6 +1,28 @@
 import type { InsertExercise } from "@shared/schema";
 
-export const exerciseSeedData: InsertExercise[] = [
+function deriveMetadata(e: Omit<InsertExercise, 'intensityScore' | 'movementPattern' | 'fatigueImpact'>): InsertExercise {
+  const diffMap: Record<string, number> = { beginner: 3, intermediate: 6, advanced: 9 };
+  const catMap: Record<string, number> = { stretch: -2, yoga: -1, rehab: 0, strength: 2, cardio: 1, sport: 1 };
+  const subMap: Record<string, number> = { HIIT: 3, aerobic: 1, anaerobic: 2, static: -1, dynamic: 0 };
+  const intensityScore = Math.max(1, Math.min(10, (diffMap[e.difficulty] || 5) + (catMap[e.category] || 0) + (subMap[e.subtype] || 0)));
+
+  const n = e.name;
+  let movementPattern = "stabilize";
+  if (/蹲|squat|弓步|lunge/i.test(n)) movementPattern = "squat";
+  else if (/推|撑|push|press|俯卧/i.test(n)) movementPattern = "push";
+  else if (/划|拉|pull|row|弯举|飞鸟/i.test(n)) movementPattern = "pull";
+  else if (/硬拉|臀桥|桥|hinge|伸展/i.test(n)) movementPattern = "hinge";
+  else if (/转|旋|rotate|扭/i.test(n)) movementPattern = "rotate";
+  else if (/跑|跳|步|crawl|爬|踏|冲刺/i.test(n)) movementPattern = "gait";
+
+  const fatigueDiff: Record<string, number> = { beginner: 1, intermediate: 3, advanced: 5 };
+  const fatigueCat: Record<string, number> = { stretch: -1, yoga: 0, rehab: 0, strength: 1, cardio: 1, sport: 0 };
+  const fatigueImpact = Math.max(1, Math.min(5, (fatigueDiff[e.difficulty] || 2) + (fatigueCat[e.category] || 0)));
+
+  return { ...e, intensityScore, movementPattern, fatigueImpact };
+}
+
+const rawExercises: Omit<InsertExercise, 'intensityScore' | 'movementPattern' | 'fatigueImpact'>[] = [
   // ══════════════════════════════════════════════════════════════
   // 无氧 - 下肢 (Lower Body Strength) ~30
   // ══════════════════════════════════════════════════════════════
@@ -154,3 +176,5 @@ export const exerciseSeedData: InsertExercise[] = [
   { name: "触地冲刺", category: "cardio", subtype: "HIIT", bodyRegion: "full_body", difficulty: "intermediate", equipment: "none", goalTags: ["外形管理", "HIIT", "有氧"], contextTags: ["Gym", "Outdoor"], primaryMuscles: "股四头肌, 核心", secondaryMuscles: "三角肌, 腓肠肌", benefits: "模拟短距冲刺的爆发训练。", lifeConnection: "冲刺能力是人类最原始的'逃生本能'。", baseSets: 4, baseReps: 10, durationTypeTag: "rep_based" },
   { name: "平板支撑开合跳", category: "cardio", subtype: "HIIT", bodyRegion: "core", difficulty: "advanced", equipment: "none", goalTags: ["外形管理", "HIIT", "腰腹"], contextTags: ["Gym", "Home Recovery"], primaryMuscles: "核心, 三角肌", secondaryMuscles: "臀中肌, 股四头肌", benefits: "在不稳定平面维持核心稳定的高心率训练。", lifeConnection: "核心在高负荷下的稳定性是运动能力的天花板。", baseSets: 3, baseReps: 15, durationTypeTag: "rep_based" },
 ];
+
+export const exerciseSeedData: InsertExercise[] = rawExercises.map(deriveMetadata);

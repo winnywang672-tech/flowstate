@@ -3,10 +3,12 @@ import { useLocation } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
 import { useGenerateWorkout } from "@/hooks/use-workouts";
 import { useWorkoutStore } from "@/store/workout-store";
+import type { WorkoutExercise } from "@shared/schema";
 import { 
   Briefcase, Heart, Star, Sparkles, Coffee, Train, Home, 
   Dumbbell, TreePine, ArrowLeft, Loader2, Zap, Moon, RefreshCw, 
-  ArrowUp, Wind, Sun, Laptop, Music, Brush, Trophy, Activity, Target
+  ArrowUp, Wind, Sun, Laptop, Music, Brush, Trophy, Activity, Target,
+  Clock, Shield, Flame, ChevronRight, BarChart3
 } from "lucide-react";
 
 const GOALS = [
@@ -18,7 +20,7 @@ const GOALS = [
 
 const SUB_GOALS: Record<string, { id: string, title: string, desc: string, icon: any }[]> = {
   "Work": [
-    { id: "程序员", title: "程序员/IT", desc: "解决逻辑疲劳与‘终端僵死’。", icon: Laptop },
+    { id: "程序员", title: "程序员/IT", desc: "解决逻辑疲劳与'终端僵死'。", icon: Laptop },
     { id: "设计师", title: "设计师/创意", desc: "针对颈部侧弯与视觉色彩钝化。", icon: Brush },
     { id: "医生", title: "医生/护理", desc: "针对长时间手术站立或巡房走动。", icon: Activity },
     { id: "教师", title: "教师/讲师", desc: "缓解下肢静脉压力与嗓音劳损。", icon: Sun },
@@ -60,32 +62,48 @@ const SUB_GOALS: Record<string, { id: string, title: string, desc: string, icon:
 };
 
 const SUB_GOAL_DIAGNOSIS: Record<string, string> = {
-  "程序员": "代码逻辑的严密需要大脑高频放电，但身体却陷入了‘终端僵死’。诊断结果：需要深层脊柱唤醒。",
-  "设计师": "长期侧重一侧画板导致脊柱侧倾。系统将为您匹配‘左右平衡’与‘色彩感知激活’方案。",
-  "医生": "长时间高度专注与静力性站立。方案：下肢静脉减压与腰椎深层肌肉‘微动’重置。",
+  "程序员": "代码逻辑的严密需要大脑高频放电，但身体却陷入了'终端僵死'。诊断结果：需要深层脊柱唤醒。",
+  "设计师": "长期侧重一侧画板导致脊柱侧倾。系统将为您匹配'左右平衡'与'色彩感知激活'方案。",
+  "医生": "长时间高度专注与静力性站立。方案：下肢静脉减压与腰椎深层肌肉'微动'重置。",
   "教师": "重心在双腿间频繁切换且伴随嗓音过载。方案：下肢静脉疏通与呼吸节奏同步优化。",
   "电竞": "竞技状态需要极高的神经肌肉耦合。方案：强化横向制动与视觉反应链条。",
-  "钢琴": "细微动作的精准度取决于近端（肩部）的稳定。我们将构建‘稳如泰山，灵如指尖’的动力系统。",
+  "钢琴": "细微动作的精准度取决于近端（肩部）的稳定。我们将构建'稳如泰山，灵如指尖'的动力系统。",
   "有氧": "心肺系统是身体的引擎。诊断：需要阶梯式负荷，通过增加线粒体活性来提升持久能量。",
-  "腰腹": "核心不稳是百病之源。方案：通过无氧静态支撑与多维旋转，构建‘刚性中轴’。",
+  "腰腹": "核心不稳是百病之源。方案：通过无氧静态支撑与多维旋转，构建'刚性中轴'。",
   "改善睡眠": "大脑处于持续放电状态。诊断：强制性副交感神经介入，通过体温调节诱导深睡。",
-  "长高": "重力是高度的敌人。通过纠正骨盆倾角和打开胸廓，您的身体结构将迎来‘垂直重塑’。",
+  "长高": "重力是高度的敌人。通过纠正骨盆倾角和打开胸廓，您的身体结构将迎来'垂直重塑'。",
 };
 
 const CONTEXTS = [
-  { id: "Commute", title: "通勤", desc: "Minimal space, standing or sitting.", icon: Train },
-  { id: "Work Break", title: "工作间隙", desc: "Desk-friendly, no sweat.", icon: Coffee },
-  { id: "Home Recovery", title: "回家恢复", desc: "Living room floor, deep relaxation.", icon: Home },
-  { id: "Gym", title: "健身房", desc: "Full equipment available.", icon: Dumbbell },
-  { id: "Outdoor", title: "户外", desc: "Park or street, dynamic space.", icon: TreePine },
+  { id: "Commute", title: "通勤", desc: "最小空间，站立或坐姿可完成。", icon: Train },
+  { id: "Work Break", title: "工作间隙", desc: "办公桌旁，无需换装。", icon: Coffee },
+  { id: "Home Recovery", title: "回家恢复", desc: "客厅地面，深度放松。", icon: Home },
+  { id: "Gym", title: "健身房", desc: "全套设备可用。", icon: Dumbbell },
+  { id: "Outdoor", title: "户外", desc: "公园或街道，动态空间。", icon: TreePine },
+];
+
+const INTENSITIES = [
+  { id: "R1" as const, title: "轻柔恢复", desc: "拉伸为主，低负荷，适合疲劳日", icon: Shield, color: "emerald", multiplier: "0.8x" },
+  { id: "R2" as const, title: "中等训练", desc: "均衡混合，标准负荷", icon: Activity, color: "blue", multiplier: "1.0x" },
+  { id: "R3" as const, title: "强化挑战", desc: "力量优先，高组数，突破极限", icon: Flame, color: "orange", multiplier: "1.3x" },
 ];
 
 const DURATIONS = [
-  { id: 5, title: "5 Min", desc: "Quick reset" },
-  { id: 15, title: "15 Min", desc: "Solid break" },
-  { id: 30, title: "30 Min", desc: "Full session" },
-  { id: 60, title: "60 Min", desc: "Deep dive" },
+  { id: 5, title: "5 分钟", desc: "快速重置", exercises: 2 },
+  { id: 10, title: "10 分钟", desc: "有效补偿", exercises: 3 },
+  { id: 15, title: "15 分钟", desc: "完整循环", exercises: 4 },
+  { id: 20, title: "20 分钟", desc: "深度训练", exercises: 5 },
+  { id: 30, title: "30 分钟", desc: "系统方案", exercises: 6 },
+  { id: 45, title: "45 分钟", desc: "进阶方案", exercises: 8 },
+  { id: 60, title: "60 分钟", desc: "全面攻略", exercises: 10 },
 ];
+
+const categoryLabel: Record<string, string> = {
+  strength: "力量", cardio: "有氧", stretch: "拉伸", yoga: "瑜伽", rehab: "康复", sport: "专项",
+};
+const regionLabel: Record<string, string> = {
+  lower_body: "下肢", upper_body: "上肢", core: "核心", full_body: "全身",
+};
 
 export default function Wizard() {
   const [, setLocation] = useLocation();
@@ -94,7 +112,9 @@ export default function Wizard() {
   const [goal, setGoal] = useState("");
   const [subGoal, setSubGoal] = useState("");
   const [context, setContext] = useState("");
+  const [intensity, setIntensity] = useState<'R1' | 'R2' | 'R3'>('R2');
   const [duration, setDuration] = useState(0);
+  const [previewExercises, setPreviewExercises] = useState<WorkoutExercise[]>([]);
 
   const { mutateAsync: generateWorkout, isPending } = useGenerateWorkout();
   const { setWorkout } = useWorkoutStore();
@@ -115,6 +135,9 @@ export default function Wizard() {
       setStep(2);
     } else if (step === 2) {
       setContext(val as string);
+      setStep(2.5);
+    } else if (step === 2.5) {
+      setIntensity(val as 'R1' | 'R2' | 'R3');
       setStep(3);
     } else if (step === 3) {
       setDuration(val as number);
@@ -122,29 +145,56 @@ export default function Wizard() {
         const exercises = await generateWorkout({
           goalTag: subGoal || goal,
           contextTag: context,
-          durationMinutes: val as number
+          durationMinutes: val as number,
+          intensityMode: intensity,
         });
-        
-        setWorkout(exercises, subGoal || goal, context, val as number);
-        setLocation("/session");
+        setPreviewExercises(exercises);
+        setStep(4);
       } catch (err) {
         console.error(err);
       }
     }
   };
 
+  const handleStartSession = () => {
+    setWorkout(previewExercises, subGoal || goal, context, duration, intensity);
+    setLocation("/session");
+  };
+
+  const handleRegenerate = async () => {
+    try {
+      const exercises = await generateWorkout({
+        goalTag: subGoal || goal,
+        contextTag: context,
+        durationMinutes: duration,
+        intensityMode: intensity,
+      });
+      setPreviewExercises(exercises);
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
   const handleBack = () => {
-    if (step === 1.5) setStep(1);
+    if (step === 4) setStep(3);
+    else if (step === 1.5) setStep(1);
     else if (step === 1.7) setStep(1.5);
+    else if (step === 2.5) setStep(2);
     else if (step > 1) setStep(Math.floor(step));
     else setLocation("/");
   };
+
+  const totalEstTime = previewExercises.reduce((s, e) => s + (e.estimatedSeconds || 0), 0);
+  const totalSets = previewExercises.reduce((s, e) => s + (e.sets || 0), 0);
+
+  const progressPct = step === 4 ? 100 : step === 3 ? 85 : step === 2.5 ? 70 : step === 2 ? 55 : step === 1.7 ? 40 : step === 1.5 ? 30 : 15;
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
       <div className="absolute top-6 left-6 z-10">
         <button 
           onClick={handleBack}
+          data-testid="button-back"
           className="p-3 rounded-full hover:bg-secondary transition-colors group"
         >
           <ArrowLeft className="w-6 h-6 text-muted-foreground group-hover:text-foreground transition-colors" />
@@ -154,8 +204,8 @@ export default function Wizard() {
       <div className="h-1 w-full bg-secondary fixed top-0 left-0 z-20">
         <motion.div 
           className="h-full bg-primary"
-          initial={{ width: "20%" }}
-          animate={{ width: `${(step / 3) * 100}%` }}
+          initial={{ width: "15%" }}
+          animate={{ width: `${progressPct}%` }}
           transition={{ duration: 0.5, ease: "easeInOut" }}
         />
       </div>
@@ -178,6 +228,7 @@ export default function Wizard() {
                 {GOALS.map((g) => (
                   <button
                     key={g.id}
+                    data-testid={`goal-${g.id}`}
                     onClick={() => handleNext(g.id)}
                     className="flex flex-col items-start p-8 text-left rounded-[2rem] bg-card border-2 border-transparent hover:border-primary/20 hover:bg-secondary/30 transition-all duration-500 group"
                   >
@@ -200,13 +251,12 @@ export default function Wizard() {
               exit={{ opacity: 0, scale: 1.05 }}
               className="w-full"
             >
-              <h1 className="text-4xl md:text-5xl font-display font-bold text-center mb-12">
-                精准定位
-              </h1>
+              <h1 className="text-4xl md:text-5xl font-display font-bold text-center mb-12">精准定位</h1>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 overflow-y-auto max-h-[60vh] pr-2 custom-scrollbar">
                 {SUB_GOALS[goal]?.map((sg) => (
                   <button
                     key={sg.id}
+                    data-testid={`subgoal-${sg.id}`}
                     onClick={() => handleNext(sg.id)}
                     className="flex items-center p-6 text-left rounded-[1.5rem] bg-card border-2 border-transparent hover:border-primary/20 hover:bg-secondary/30 transition-all duration-300"
                   >
@@ -237,10 +287,11 @@ export default function Wizard() {
               <h2 className="text-3xl font-display font-bold mb-6">生理学补偿诊断</h2>
               <div className="p-10 rounded-[3rem] bg-primary/5 border border-primary/10 mb-12">
                 <p className="text-2xl leading-relaxed font-medium">
-                  “{SUB_GOAL_DIAGNOSIS[subGoal] || `系统已锁定${subGoal}场景下的生理特征，正在通过运动重塑您的身体动力链。`}”
+                  "{SUB_GOAL_DIAGNOSIS[subGoal] || `系统已锁定${subGoal}场景下的生理特征，正在通过运动重塑您的身体动力链。`}"
                 </p>
               </div>
               <button
+                data-testid="button-confirm-diagnosis"
                 onClick={() => handleNext("done")}
                 className="px-12 py-5 bg-primary text-primary-foreground rounded-full text-xl font-bold hover:scale-105 transition-transform"
               >
@@ -257,13 +308,12 @@ export default function Wizard() {
               exit={{ opacity: 0, x: -20 }}
               className="w-full"
             >
-              <h1 className="text-4xl md:text-5xl font-display font-bold text-center mb-12">
-                环境限制
-              </h1>
+              <h1 className="text-4xl md:text-5xl font-display font-bold text-center mb-12">环境限制</h1>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {CONTEXTS.map((c) => (
                   <button
                     key={c.id}
+                    data-testid={`context-${c.id}`}
                     onClick={() => handleNext(c.id)}
                     className="flex flex-col items-center p-10 text-center rounded-[3rem] bg-card border-2 border-transparent hover:border-primary/20 hover:bg-secondary/30 transition-all duration-300 group"
                   >
@@ -278,35 +328,172 @@ export default function Wizard() {
             </motion.div>
           )}
 
+          {step === 2.5 && (
+            <motion.div 
+              key="step2.5"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -20 }}
+              className="w-full max-w-3xl mx-auto"
+            >
+              <h1 className="text-4xl md:text-5xl font-display font-bold text-center mb-4">今日强度</h1>
+              <p className="text-muted-foreground text-center text-lg mb-12">选择匹配你当前身体状态的训练模式</p>
+              <div className="grid grid-cols-1 gap-5">
+                {INTENSITIES.map((int) => {
+                  const colorMap: Record<string, string> = {
+                    emerald: "bg-emerald-50 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800 hover:border-emerald-400",
+                    blue: "bg-blue-50 dark:bg-blue-950/20 border-blue-200 dark:border-blue-800 hover:border-blue-400",
+                    orange: "bg-orange-50 dark:bg-orange-950/20 border-orange-200 dark:border-orange-800 hover:border-orange-400",
+                  };
+                  const iconColorMap: Record<string, string> = {
+                    emerald: "text-emerald-600 dark:text-emerald-400",
+                    blue: "text-blue-600 dark:text-blue-400",
+                    orange: "text-orange-600 dark:text-orange-400",
+                  };
+                  return (
+                    <button
+                      key={int.id}
+                      data-testid={`intensity-${int.id}`}
+                      onClick={() => handleNext(int.id)}
+                      className={`flex items-center p-8 rounded-[2rem] border-2 transition-all duration-300 group ${colorMap[int.color]}`}
+                    >
+                      <div className={`w-16 h-16 rounded-2xl flex items-center justify-center mr-6 ${iconColorMap[int.color]}`}>
+                        <int.icon className="w-8 h-8" />
+                      </div>
+                      <div className="flex-1 text-left">
+                        <div className="flex items-center gap-3 mb-1">
+                          <h3 className="text-2xl font-bold">{int.title}</h3>
+                          <span className="text-xs font-mono font-bold px-2 py-1 rounded-full bg-black/5 dark:bg-white/10">{int.id}</span>
+                        </div>
+                        <p className="text-muted-foreground">{int.desc}</p>
+                      </div>
+                      <div className="text-right">
+                        <span className="text-2xl font-display font-bold">{int.multiplier}</span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </motion.div>
+          )}
+
           {step === 3 && (
             <motion.div 
               key="step3"
               initial={{ opacity: 0, scale: 0.9 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 1.1 }}
-              className="w-full max-w-3xl mx-auto"
+              className="w-full max-w-4xl mx-auto"
             >
-              <h1 className="text-4xl md:text-5xl font-display font-bold text-center mb-12">
-                时间投入
-              </h1>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+              <h1 className="text-4xl md:text-5xl font-display font-bold text-center mb-4">时间投入</h1>
+              <p className="text-muted-foreground text-center text-lg mb-12">系统将根据时长智能装配动作数量</p>
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
                 {DURATIONS.map((d) => (
                   <button
                     key={d.id}
+                    data-testid={`duration-${d.id}`}
                     disabled={isPending}
                     onClick={() => handleNext(d.id)}
-                    className="flex flex-col items-center justify-center p-12 rounded-[3rem] bg-card border-2 border-transparent hover:border-primary hover:bg-primary/5 transition-all duration-500 group"
+                    className="flex flex-col items-center justify-center p-8 rounded-[2rem] bg-card border-2 border-transparent hover:border-primary hover:bg-primary/5 transition-all duration-500 group"
                   >
                     {isPending && duration === d.id ? (
-                      <Loader2 className="w-12 h-12 animate-spin text-primary" />
+                      <Loader2 className="w-10 h-10 animate-spin text-primary" />
                     ) : (
                       <>
-                        <h3 className="text-5xl font-display font-bold mb-4 group-hover:scale-110 transition-transform">{d.title}</h3>
-                        <p className="text-muted-foreground text-xl">{d.desc}</p>
+                        <h3 className="text-3xl font-display font-bold mb-2 group-hover:scale-110 transition-transform">{d.title}</h3>
+                        <p className="text-muted-foreground text-sm mb-1">{d.desc}</p>
+                        <p className="text-xs font-mono text-primary font-bold">{d.exercises} 个动作</p>
                       </>
                     )}
                   </button>
                 ))}
+              </div>
+            </motion.div>
+          )}
+
+          {step === 4 && (
+            <motion.div
+              key="step4"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -20 }}
+              className="w-full max-w-4xl mx-auto"
+            >
+              <div className="text-center mb-8">
+                <h1 className="text-3xl md:text-4xl font-display font-bold mb-2">训练方案预览</h1>
+                <p className="text-muted-foreground">
+                  {subGoal || goal} · {context} · {intensity} · {duration}分钟
+                </p>
+              </div>
+
+              <div className="grid grid-cols-3 gap-4 mb-8">
+                <div className="bg-card border border-border rounded-2xl p-5 text-center">
+                  <Clock className="w-5 h-5 text-primary mx-auto mb-2" />
+                  <p className="text-2xl font-display font-bold">{Math.round(totalEstTime / 60)}</p>
+                  <p className="text-xs text-muted-foreground">预估分钟</p>
+                </div>
+                <div className="bg-card border border-border rounded-2xl p-5 text-center">
+                  <Dumbbell className="w-5 h-5 text-blue-500 mx-auto mb-2" />
+                  <p className="text-2xl font-display font-bold">{previewExercises.length}</p>
+                  <p className="text-xs text-muted-foreground">动作数量</p>
+                </div>
+                <div className="bg-card border border-border rounded-2xl p-5 text-center">
+                  <BarChart3 className="w-5 h-5 text-orange-500 mx-auto mb-2" />
+                  <p className="text-2xl font-display font-bold">{totalSets}</p>
+                  <p className="text-xs text-muted-foreground">总组数</p>
+                </div>
+              </div>
+
+              <div className="space-y-3 mb-8 max-h-[45vh] overflow-y-auto pr-2">
+                {previewExercises.map((e, i) => (
+                  <motion.div
+                    key={e.id}
+                    initial={{ opacity: 0, x: -20 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ delay: i * 0.08 }}
+                    className="flex items-center gap-4 p-5 bg-card border border-border rounded-2xl"
+                    data-testid={`preview-exercise-${i}`}
+                  >
+                    <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center font-display font-bold text-lg">
+                      {i + 1}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <h3 className="font-bold text-base truncate">{e.name}</h3>
+                      <div className="flex items-center gap-2 mt-1">
+                        <span className="text-xs px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 font-bold">
+                          {categoryLabel[e.category] || e.category}
+                        </span>
+                        <span className="text-xs px-2 py-0.5 rounded-full bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300 font-bold">
+                          {regionLabel[e.bodyRegion] || e.bodyRegion}
+                        </span>
+                        <span className="text-xs text-muted-foreground">{e.movementPattern}</span>
+                      </div>
+                    </div>
+                    <div className="text-right flex-shrink-0">
+                      <p className="font-bold text-sm">{e.sets}组 × {e.reps}{e.durationTypeTag === "time_based" ? "秒" : "次"}</p>
+                      <p className="text-xs text-muted-foreground">~{Math.round((e.estimatedSeconds || 0) / 60)}分钟</p>
+                    </div>
+                  </motion.div>
+                ))}
+              </div>
+
+              <div className="flex gap-3">
+                <button
+                  data-testid="button-regenerate"
+                  onClick={handleRegenerate}
+                  disabled={isPending}
+                  className="flex items-center justify-center gap-2 px-6 py-4 bg-secondary text-secondary-foreground rounded-2xl font-bold hover:bg-secondary/80 transition-all"
+                >
+                  <RefreshCw className={`w-5 h-5 ${isPending ? "animate-spin" : ""}`} />
+                  重新生成
+                </button>
+                <button
+                  data-testid="button-start-session"
+                  onClick={handleStartSession}
+                  className="flex-1 bg-primary text-primary-foreground py-4 rounded-2xl font-bold text-xl shadow-xl shadow-primary/20 hover:shadow-2xl hover:-translate-y-1 active:translate-y-0 transition-all duration-300 flex items-center justify-center gap-2"
+                >
+                  开始训练 <ChevronRight className="w-6 h-6" />
+                </button>
               </div>
             </motion.div>
           )}

@@ -5,7 +5,7 @@ import { Activity, Home, Settings, Users, Calendar } from "lucide-react";
 export function AppLayout({ children }: { children: ReactNode }) {
   const [location] = useLocation();
 
-  const isWizardOrWorkout = location.startsWith('/wizard') || location.startsWith('/session');
+  const isWizardOrWorkout = location.startsWith('/wizard') || location.startsWith('/session') || location.startsWith('/history/');
 
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col font-sans">

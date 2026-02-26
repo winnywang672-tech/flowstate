@@ -18,12 +18,14 @@ export interface IStorage {
   getUser(id: number): Promise<User | undefined>;
   updateUserPreferences(id: number, feedbackMode: string): Promise<User | undefined>;
   updateUserStreak(id: number, newStreak: number): Promise<User | undefined>;
+  updateUserRecentData(id: number, recentExerciseIds: number[], recentBodyRegions: string[]): Promise<void>;
   getExercisesByTags(goalTag: string, contextTag: string): Promise<Exercise[]>;
   getAllExercises(): Promise<Exercise[]>;
   getExerciseCount(): Promise<number>;
   clearExercises(): Promise<void>;
   createWorkoutHistory(history: InsertWorkoutHistory): Promise<WorkoutHistory>;
   getWorkoutHistory(userId: number): Promise<WorkoutHistory[]>;
+  getWorkoutById(id: number): Promise<WorkoutHistory | undefined>;
   getSocialPosts(): Promise<any[]>;
   createSocialPost(post: any): Promise<any>;
   likePost(postId: number): Promise<void>;
@@ -52,6 +54,12 @@ export class DatabaseStorage implements IStorage {
       .where(eq(users.id, id))
       .returning();
     return updated;
+  }
+
+  async updateUserRecentData(id: number, recentExerciseIds: number[], recentBodyRegions: string[]): Promise<void> {
+    await db.update(users)
+      .set({ recentExerciseIds, recentBodyRegions })
+      .where(eq(users.id, id));
   }
 
   async getExercisesByTags(goalTag: string, contextTag: string): Promise<Exercise[]> {
@@ -84,6 +92,11 @@ export class DatabaseStorage implements IStorage {
     return await db.select().from(workoutHistory)
       .where(eq(workoutHistory.userId, userId))
       .orderBy(desc(workoutHistory.completedAt));
+  }
+
+  async getWorkoutById(id: number): Promise<WorkoutHistory | undefined> {
+    const [workout] = await db.select().from(workoutHistory).where(eq(workoutHistory.id, id));
+    return workout;
   }
 
   async getSocialPosts(): Promise<any[]> {

@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "wouter";
 import { motion } from "framer-motion";
-import { Calendar as CalendarIcon, CheckCircle2, Target, Activity, TrendingUp, AlertTriangle, Dumbbell } from "lucide-react";
+import { Calendar as CalendarIcon, CheckCircle2, Target, Activity, TrendingUp, AlertTriangle, Dumbbell, ChevronRight } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 const regionLabel: Record<string, string> = {
@@ -159,7 +160,7 @@ export default function Plan() {
             )}
             <div className="space-y-3 max-h-80 overflow-y-auto">
               {history?.slice(0, 10).map((session: any) => (
-                <div key={session.id} className="flex items-center justify-between p-3 bg-secondary/30 rounded-xl" data-testid={`session-${session.id}`}>
+                <Link key={session.id} href={`/history/${session.id}`} className="flex items-center justify-between p-3 bg-secondary/30 rounded-xl hover:bg-secondary/50 transition-colors cursor-pointer" data-testid={`session-${session.id}`}>
                   <div>
                     <h3 className="font-bold text-sm">{session.goalTag}</h3>
                     <p className="text-xs text-muted-foreground">
@@ -172,8 +173,8 @@ export default function Plan() {
                       </p>
                     )}
                   </div>
-                  <CheckCircle2 className="w-5 h-5 text-green-500 flex-shrink-0" />
-                </div>
+                  <ChevronRight className="w-5 h-5 text-muted-foreground flex-shrink-0" />
+                </Link>
               ))}
             </div>
           </CardContent>
